@@ -8,6 +8,7 @@
   <p>Explore 54 ideas for a custom print. Share the size, colour and quantity you have in mind and we'll confirm what's possible. If you've already found a design, include its MakerWorld link so we can check the terms and feasibility before quoting.</p>
   <p><a href="https://makerworld.com/en">Browse product photos and designs on MakerWorld</a>. Send us a link to the example you like.</p>
   <figure class="catalog-example"><img src="3d-product-hero.jpg" alt="Illustrative examples of a ribbed lamp, desk organiser and couple figurine" loading="lazy" width="1000" height="750"><figcaption>Illustrative styling</figcaption></figure>
+  <p>For stand design examples, see the <a href="https://makerworld.com/en/models/1087279">folding smartphone stand</a> and <a href="https://makerworld.com/en/models/1962123">adjustable phone stand</a> on MakerWorld. These are third-party references. Ask us about available alternatives.</p>
   <div class="catalog-controls">
     <label>Search ideas <input id="catalog-search" type="search" placeholder="Try keychain or dragon"></label>
     <label>Category <select id="catalog-category"><option value="">All categories</option></select></label>
@@ -50,6 +51,8 @@
   for (const idea of ideas) {
     idea.description = details[idea.category][groups[idea.category].indexOf(idea.name)] + ".";
   }
+  const featured = ["Ribbed lamp shade", "Phone stand", "Articulated dragon", "Geometric cat sculpture", "Geometric lamp shade", "Earbud stand", "Pocket fidget slider", "Abstract horse bust", "LED tealight holder", "Controller stand", "Name keychain", "Minimal couple statue"];
+  const orderedIdeas = [...featured.map(name => ideas.find(idea => idea.name === name)), ...ideas.filter(idea => !featured.includes(idea.name))];
   const search = document.querySelector("#catalog-search");
   const category = document.querySelector("#catalog-category");
   const items = document.querySelector("#catalog-items");
@@ -61,7 +64,7 @@
 
   function render(focusNewItems = false) {
     const query = search.value.trim().toLowerCase();
-    const matching = ideas.filter(idea =>
+    const matching = orderedIdeas.filter(idea =>
       (!category.value || idea.category === category.value) &&
       query.split(/\s+/).every(term => (idea.name + " " + idea.category).toLowerCase().includes(term))
     );
