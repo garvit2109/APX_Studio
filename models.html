@@ -6,7 +6,8 @@
   <p class="eyebrow">Custom print ideas</p>
   <h2>Find something to make.</h2>
   <p>Explore 54 ideas for a custom print. Share the size, colour and quantity you have in mind and we'll confirm what's possible. If you've already found a design, include its MakerWorld link so we can check the terms and feasibility before quoting.</p>
-  <p><a href="https://makerworld.com/en">Browse designs on MakerWorld</a></p>
+  <p><a href="https://makerworld.com/en">Browse product photos and designs on MakerWorld</a>. Send us a link to the example you like.</p>
+  <figure class="catalog-example"><img src="3d-product-hero.jpg" alt="Illustrative examples of a ribbed lamp, desk organiser and couple figurine" loading="lazy" width="1000" height="750"><figcaption>Illustrative styling</figcaption></figure>
   <div class="catalog-controls">
     <label>Search ideas <input id="catalog-search" type="search" placeholder="Try keychain or dragon"></label>
     <label>Category <select id="catalog-category"><option value="">All categories</option></select></label>
@@ -24,6 +25,8 @@
 #catalog-items .card{border:1px solid #baaa9b}
 #catalog-more{font:inherit;cursor:pointer}
 #catalog-more[hidden]{display:none}
+.catalog-example{max-width:600px;margin:1.5rem 0}.catalog-example img{display:block;width:100%;height:auto}
+.catalog-quotes{display:flex;gap:.65rem 1rem;flex-wrap:wrap}.catalog-quotes a{color:#85402f;font-weight:650}
 </style>
 <script>
 (() => {
@@ -36,6 +39,17 @@
     "Personalised gifts": ["Couple figurine", "Pet figurine", "Family name plaque", "Custom desk nameplate", "Anniversary keepsake", "Wedding table numbers", "Miniature house model", "Logo display stand", "Photo lithophane"]
   };
   const ideas = Object.entries(groups).flatMap(([category, names]) => names.map(name => ({category, name})));
+  const details = {
+    "Statues & décor": ["Angular shelf accent", "Sculptural horse head for a desk or console", "Owl display piece for a shelf", "Clean-lined elephant display piece", "Layered mountain scene for a desk", "Simple silhouette of two figures", "Raised leaf pattern for a display wall", "Bird-shaped shelf accent", "Small vessel for dried stems"],
+    "Toys & fidgets": ["Linked dragon with a poseable body", "Bendable lizard with a jointed tail", "Octopus with moving tentacles", "Dinosaur with moving joints", "Small turtle with flexible limbs", "Handheld slider with a moving track", "Twist-together pieces for a desk puzzle", "Stackable blocks for pattern challenges", "Pocket-size top with a pointed tip"],
+    "Keychains": ["Raised lettering with a name of your choice", "Compact tag with your initials", "Paw-shaped tag for pet lovers", "Tag inspired by a car's outline", "Vintage-style motel tag", "Single-letter or intertwined-letter design", "Tag linking to a URL you provide", "Personalised tag for travel bags", "Matching keyrings for guests or teams"],
+    "Desk accessories": ["Angled rest for a phone", "Desktop cup for pens and pencils", "Small clips to route charging leads", "Desktop cradle sized for your earbuds or case", "Angled holder for business cards", "Catchall tray for small essentials", "Rest shaped for your game controller", "Hook sized to your desk and headset", "Slotted storage for memory cards"],
+    "Home & lighting": ["Pleated shade for a compatible LED fitting", "Angular shade for a compatible LED fitting", "Small holder for a battery-powered tealight", "Matching coasters in a chosen pattern", "Decorative outer sleeve sized to your plant pot", "Hook design sized for your space and intended load", "Sections sized to an existing drawer", "Dedicated holder for remotes", "Magnetic frame sized for a favourite photo"],
+    "Personalised gifts": ["Keepsake based on a couple's reference photo", "Small likeness based on pet reference photos", "Family name lettering for a door or shelf", "Freestanding name or title for a workspace", "Personalised piece with a name, date or short message", "Coordinated number stands for reception tables", "Scale display based on a house photo or plan", "Branded display based on artwork you supply", "Backlit relief made from a suitable photo"]
+  };
+  for (const idea of ideas) {
+    idea.description = details[idea.category][groups[idea.category].indexOf(idea.name)] + ".";
+  }
   const search = document.querySelector("#catalog-search");
   const category = document.querySelector("#catalog-category");
   const items = document.querySelector("#catalog-items");
@@ -60,11 +74,18 @@
       label.textContent = idea.category;
       const title = document.createElement("h3");
       title.textContent = idea.name;
-      const enquiry = document.createElement("a");
-      enquiry.textContent = "Request a quote";
-      enquiry.setAttribute("aria-label", "Request a quote for " + idea.name);
-      enquiry.href = "https://wa.me/917014444080?text=" + encodeURIComponent("Hi APX Studio, I'd like to discuss a custom print: " + idea.name + ".");
-      card.append(label, title, enquiry);
+      const description = document.createElement("p");
+      description.textContent = idea.description;
+      const quotes = document.createElement("div");
+      quotes.className = "catalog-quotes";
+      for (const [label, order] of [["Retail price", "a retail quote"], ["Bulk / B2B price", "a bulk / B2B quote"]]) {
+        const enquiry = document.createElement("a");
+        enquiry.textContent = label;
+        enquiry.setAttribute("aria-label", label + " for " + idea.name + " on WhatsApp");
+        enquiry.href = "https://wa.me/917014444080?text=" + encodeURIComponent("Hi APX Studio, I'd like " + order + " for " + idea.name + ". Quantity: ");
+        quotes.append(enquiry);
+      }
+      card.append(label, title, description, quotes);
       return card;
     }));
     count.textContent = matching.length ? "Showing " + visible.length + " of " + matching.length + " ideas" : "No matching ideas. Try another search or category.";
