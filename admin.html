@@ -46,7 +46,9 @@ main{max-width:700px;margin:auto;padding:30px 20px 60px}h1{font-size:clamp(2.5re
     catch { return null; }
   }
   function syncUnlock() {
-    const visible = !connect.hidden && Boolean(vault());
+    const hasSavedPasskey = Boolean(vault());
+    document.querySelector('#enable-passkey').parentElement.hidden = hasSavedPasskey;
+    const visible = !connect.hidden && hasSavedPasskey;
     savedUnlock.hidden = !visible;
     savedUnlock.style.display = visible ? 'flex' : 'none';
   }
@@ -167,6 +169,7 @@ main{max-width:700px;margin:auto;padding:30px 20px 60px}h1{font-size:clamp(2.5re
     const key = await keyFor(secret,'encrypt');
     const encrypted = await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(token));
     localStorage.setItem(vaultKey,JSON.stringify({id:pack(credential.rawId),salt:pack(salt),iv:pack(iv),encrypted:pack(encrypted)}));
+    syncUnlock();
     say('Passkey enabled. Next time, unlock using your phone’s fingerprint or screen lock.');
     });
   };
