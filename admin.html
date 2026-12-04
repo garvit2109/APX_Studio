@@ -1,13 +1,14 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#a14834"><title>APX Catalog Manager</title><link rel="manifest" href="admin.webmanifest"><link rel="stylesheet" href="style.css">
+<!doctype html><html lang="en"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src https://api.github.com; manifest-src 'self'; form-action 'none'; base-uri 'none'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#a14834"><title>APX Catalog Manager</title><link rel="manifest" href="admin.webmanifest"><link rel="stylesheet" href="style.css">
 <style>
 main{max-width:700px;margin:auto;padding:30px 20px 60px}h1{font-size:clamp(2.5rem,9vw,4rem);letter-spacing:-.04em}label{display:grid;gap:4px;margin:12px 0;font-weight:650}input,select,textarea,button{font:inherit}input,select,textarea{width:100%;padding:10px;border:1px solid #867b71;background:white;color:var(--ink);border-radius:5px}button{cursor:pointer;min-height:44px}button:disabled{opacity:.55}fieldset{border:1px solid var(--line);margin:22px 0;padding:16px}.row{display:flex;flex-wrap:wrap;gap:12px}.row label{flex:1 1 160px}small{display:block}#preview{max-height:180px;max-width:100%;margin-block:8px}
 </style></head><body><main>
 <p class="eyebrow">APX Studio</p><h1>Catalog Manager</h1><p>Add a product or update its photo, prices and availability. Publishing sends the update to GitHub Pages.</p>
 <p><a href="models.html#current-catalog">View public catalog</a></p>
-<form id="connect"><label>GitHub publishing token<input name="token" type="password" autocomplete="off" required placeholder="github_pat_…"></label><p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a fine-grained token on GitHub</a>. Select APX_Studio only and grant Contents read and write.</p><button class="button">Connect</button></form>
+<div class="row" id="saved-unlock" hidden style="display:none"><button type="button" class="button" id="unlock-passkey">Unlock with fingerprint or phone PIN</button><button type="button" class="button outline" id="forget-passkey">Forget saved unlock</button></div>
+<form id="connect" method="post"><label>GitHub publishing token<input name="token" type="password" autocomplete="off" required placeholder="github_pat_…"></label><p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a fine-grained token on GitHub</a>. Select APX_Studio only and grant Contents read and write. After connecting, you can set up passkey unlock on this device.</p><button class="button">Connect</button></form>
 <p id="status" role="status" aria-live="polite"></p>
-<form id="editor" hidden>
-<div class="row"><button type="button" class="button outline" id="refresh">Reload catalog</button><button type="button" class="button outline" id="lock">Lock editor</button></div>
+<form id="editor" method="post" hidden>
+<div class="row"><button type="button" class="button outline" id="refresh">Reload catalog</button><button type="button" class="button outline" id="lock">Lock editor</button><button type="button" class="button outline" id="enable-passkey">Set up fingerprint or phone PIN</button></div>
 <div class="row"><label>Find a product<input name="find" type="search" placeholder="Search name or description"></label><label>Filter by category<select name="group"><option value="">All categories</option></select></label></div>
 <label>Product<select name="product"><option value="">Add a new product</option></select></label>
 <fieldset><legend>Product details</legend>
@@ -34,6 +35,43 @@ main{max-width:700px;margin:auto;padding:30px 20px 60px}h1{font-size:clamp(2.5re
   let token = '', products = [], sha = '', busy = false, objectUrl = '';
   const say = message => { status.textContent = message; };
   const encode = str => btoa(Array.from(new TextEncoder().encode(str), b => String.fromCharCode(b)).join(''));
+  const savedUnlock = document.querySelector('#saved-unlock');
+  const vaultKey = 'apx.catalog.passkey.v1';
+  const random = size => crypto.getRandomValues(new Uint8Array(size));
+  const pack = value => btoa(String.fromCharCode(...new Uint8Array(value)));
+  const unpack = value => Uint8Array.from(atob(value), character => character.charCodeAt(0));
+  function vault() {
+    try { return JSON.parse(localStorage.getItem(vaultKey)); }
+    catch { return null; }
+  }
+  function syncUnlock() {
+    const visible = !connect.hidden && Boolean(vault());
+    savedUnlock.hidden = !visible;
+    savedUnlock.style.display = visible ? 'flex' : 'none';
+  }
+  function requirePasskey() {
+    if (!window.isSecureContext || !window.PublicKeyCredential || !navigator.credentials || !crypto.subtle) {
+      throw Error('Passkey unlock is unavailable here. Open this page in your phone browser or use your token.');
+    }
+  }
+  async function getSecret(id, salt) {
+    const credential = await navigator.credentials.get({publicKey:{
+      challenge:random(32), allowCredentials:[{type:'public-key',id,transports:['internal']}],
+      userVerification:'required',timeout:60000, extensions:{prf:{eval:{first:salt}}}
+    }});
+    const secret = credential?.getClientExtensionResults().prf?.results?.first;
+    if (!secret) throw Error('This passkey provider could not unlock encrypted storage. Use your token.');
+    return secret;
+  }
+  async function keyFor(secret, usage) {
+    return crypto.subtle.importKey('raw',secret,{name:'AES-GCM'},false,[usage]);
+  }
+  function showEditor(message) {
+    connect.hidden = true;
+    editor.hidden = false;
+    syncUnlock();
+    say(message);
+  }
   async function request(path, body) {
     const response = await fetch(api + path + (body ? '' : '?ref=main'), {
       method: body ? 'PUT' : 'GET', cache: 'no-store', redirect: 'error',
@@ -97,14 +135,51 @@ main{max-width:700px;margin:auto;padding:30px 20px 60px}h1{font-size:clamp(2.5re
       input.value = '';
       if (!token.startsWith('github_pat_')) { token = ''; throw Error('Use a fine-grained GitHub token.'); }
       try { await load(); } catch (error) { token = ''; throw error; }
-      connect.hidden = true; editor.hidden = false; say('Connected. Choose a product or add a new one.');
+      showEditor('Connected. Choose a product or add a new one.');
     });
   });
   document.querySelector('#refresh').onclick = () => run(async () => { await load(); say('Catalog reloaded.'); });
   document.querySelector('#lock').onclick = () => {
     token = ''; products = []; sha = ''; editor.reset(); choices(); editor.hidden = true; connect.hidden = false;
+    syncUnlock();
     say('Editor locked.');
   };
+  document.querySelector('#enable-passkey').onclick = () => run(async () => {
+    requirePasskey();
+    if (!token) throw Error('Connect with your GitHub token first.');
+    const salt = random(32);
+    const credential = await navigator.credentials.create({publicKey:{
+      challenge:random(32),rp:{name:'APX Catalog Manager'},user:{id:random(32),name:'apx-catalog-owner',displayName:'APX Catalog Owner'},
+      pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+      authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'required',userVerification:'required'},
+      timeout:60000,attestation:'none',extensions:{prf:{eval:{first:salt}}}
+    }});
+    const prf = credential?.getClientExtensionResults().prf;
+    if (!prf?.enabled && !prf?.results?.first) throw Error('This passkey provider does not support encrypted token storage. You can still use your token.');
+    const secret = prf.results?.first || await getSecret(credential.rawId,salt);
+    const iv = random(12);
+    const key = await keyFor(secret,'encrypt');
+    const encrypted = await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(token));
+    localStorage.setItem(vaultKey,JSON.stringify({id:pack(credential.rawId),salt:pack(salt),iv:pack(iv),encrypted:pack(encrypted)}));
+    say('Passkey enabled. Next time, unlock using your phone’s fingerprint or screen lock.');
+  });
+  document.querySelector('#unlock-passkey').onclick = () => run(async () => {
+    requirePasskey();
+    const saved = vault();
+    if (!saved) throw Error('There is no saved unlock. Connect with your token.');
+    const secret = await getSecret(unpack(saved.id),unpack(saved.salt));
+    const key = await keyFor(secret,'decrypt');
+    const clear = await crypto.subtle.decrypt({name:'AES-GCM',iv:unpack(saved.iv)},key,unpack(saved.encrypted));
+    token = new TextDecoder().decode(clear);
+    try { await load(); } catch (error) { token = ''; throw error; }
+    showEditor('Unlocked. Choose a product or add a new one.');
+  });
+  document.querySelector('#forget-passkey').onclick = () => {
+    localStorage.removeItem(vaultKey);
+    syncUnlock();
+    say('Saved unlock removed from this browser. Connect with your token to set it up again.');
+  };
+  syncUnlock();
   field('product').onchange = fill;
   field('find').oninput = field('group').onchange = () => choices(field('product').value, false);
   field('photo').onchange = () => {
