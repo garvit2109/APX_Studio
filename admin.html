@@ -8,6 +8,7 @@ main{max-width:700px;margin:auto;padding:30px 20px 60px}h1{font-size:clamp(2.5re
 <p id="status" role="status" aria-live="polite"></p>
 <form id="editor" hidden>
 <div class="row"><button type="button" class="button outline" id="refresh">Reload catalog</button><button type="button" class="button outline" id="lock">Lock editor</button></div>
+<div class="row"><label>Find a product<input name="find" type="search" placeholder="Search name or description"></label><label>Filter by category<select name="group"><option value="">All categories</option></select></label></div>
 <label>Product<select name="product"><option value="">Add a new product</option></select></label>
 <fieldset><legend>Product details</legend>
 <label>Name<input name="name" maxlength="90" required></label>
@@ -15,8 +16,13 @@ main{max-width:700px;margin:auto;padding:30px 20px 60px}h1{font-size:clamp(2.5re
 <label>Description<textarea name="description" rows="3" maxlength="800" required></textarea></label>
 <div class="row"><label>Retail price (₹)<input name="retail" type="number" min="0" max="10000000" step=".01" inputmode="decimal" placeholder="Leave blank for a quote"></label><label>Bulk unit price (₹)<input name="bulk" type="number" min="0" max="10000000" step=".01" inputmode="decimal" placeholder="Leave blank for a quote"></label></div>
 <label>Availability<select name="availability"><option>Made to order</option><option>In stock</option><option>Sold out</option><option>Hidden</option></select></label>
-<label>Product photo<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
-<small>Choose a JPG, PNG or WebP up to 20 MB. Leave blank to keep the existing photo.</small><img id="preview" alt="Product preview" hidden>
+<label>Product photos<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+<small>Add up to six photos total. Each JPG, PNG or WebP can be up to 20 MB before resizing.</small>
+<label><span><input name="replace" type="checkbox" style="width:auto"> Replace existing photos</span></label><img id="preview" alt="Product preview" hidden>
+<label>Product video<input name="video" type="file" accept="video/mp4,video/webm"></label>
+<small>Optional MP4 or WebM, up to 12 MB. Uploading a new clip replaces the current one.</small>
+<label><span><input name="removeVideo" type="checkbox" style="width:auto"> Remove existing video</span></label>
+<p id="media-summary"></p>
 </fieldset><button class="button" id="publish">Publish product</button>
 </form>
 <script>
@@ -51,12 +57,21 @@ main{max-width:700px;margin:auto;padding:30px 20px 60px}h1{font-size:clamp(2.5re
       field(name).value = product?.[name] ?? (name === 'availability' ? 'Made to order' : '');
     }
     field('photo').value = '';
-    showPhoto(product?.photo || '');
+    field('video').value = '';
+    field('replace').checked = field('removeVideo').checked = false;
+    showPhoto(product?.photos?.[0] || product?.photo || '');
+    document.querySelector('#media-summary').textContent = product ? 'Saved media: ' + (product.photos?.length ?? (product.photo ? 1 : 0)) + ' photo(s), ' + (product.video ? 'one video' : 'no video') + '.' : '';
   }
-  function choices(id = '') {
-    field('product').replaceChildren(new Option('Add a new product', ''), ...products.map(p => new Option(p.name, p.id)));
+  function choices(id = '', refreshFields = true) {
+    const group = field('group').value;
+    const categories = [...new Set(products.map(p => p.category).filter(Boolean))].sort();
+    field('group').replaceChildren(new Option('All categories',''), ...categories.map(c => new Option(c,c)));
+    field('group').value = categories.includes(group) ? group : '';
+    const query = field('find').value.trim().toLowerCase();
+    const matches = products.filter(p => p.id === id || ((!field('group').value || p.category === field('group').value) && [p.name,p.category,p.description].join(' ').toLowerCase().includes(query)));
+    field('product').replaceChildren(new Option('Add a new product', ''), ...matches.map(p => new Option(p.name, p.id)));
     field('product').value = id;
-    fill();
+    if (refreshFields) fill();
   }
   async function load() {
     const file = await request('catalog.json');
@@ -91,6 +106,7 @@ main{max-width:700px;margin:auto;padding:30px 20px 60px}h1{font-size:clamp(2.5re
     say('Editor locked.');
   };
   field('product').onchange = fill;
+  field('find').oninput = field('group').onchange = () => choices(field('product').value, false);
   field('photo').onchange = () => {
     showPhoto('');
     const file = field('photo').files[0];
@@ -115,16 +131,31 @@ main{max-width:700px;margin:auto;padding:30px 20px 60px}h1{font-size:clamp(2.5re
     event.preventDefault();
     run(async () => {
       const id = field('product').value || crypto.randomUUID();
-      const product = {id, photo:products.find(p => p.id === id)?.photo || ''};
+      const previous = products.find(p => p.id === id);
+      const product = {id, photos:field('replace').checked ? [] : [...(previous?.photos || (previous?.photo ? [previous.photo] : []))], video:field('removeVideo').checked ? '' : (previous?.video || '')};
       for (const name of ['name','category','description','availability']) product[name] = field(name).value.trim();
       if (!product.name || !product.category || !product.description) throw Error('Enter the name, category and description.');
       for (const name of ['retail','bulk']) product[name] = field(name).value === '' ? null : Number(field(name).value);
-      const photo = field('photo').files[0];
+      const photos = [...field('photo').files], video = field('video').files[0];
+      if (product.photos.length + photos.length > 6) throw Error('Use at most six photos per product.');
+      if (video && (!['video/mp4','video/webm'].includes(video.type) || video.size > 12 * 1024 * 1024)) throw Error('Choose an MP4 or WebM video up to 12 MB.');
       say('Publishing…');
-      if (photo) {
+      for (const photo of photos) {
         const imagePath = 'media/catalog-' + crypto.randomUUID() + '.jpg';
         await request(imagePath, {message:'Upload catalog product photo',content:await resizePhoto(photo)});
-        product.photo = imagePath;
+        product.photos.push(imagePath);
+      }
+      product.photo = product.photos[0] || '';
+      if (video) {
+        const videoPath = 'media/catalog-' + crypto.randomUUID() + (video.type === 'video/mp4' ? '.mp4' : '.webm');
+        const content = await new Promise((resolve,reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result.split(',')[1]);
+          reader.onerror = () => reject(Error('Could not read the video.'));
+          reader.readAsDataURL(video);
+        });
+        await request(videoPath,{message:'Upload catalog product video',content});
+        product.video = videoPath;
       }
       const updated = products.some(p => p.id === id) ? products.map(p => p.id === id ? product : p) : [product, ...products];
       const result = await request('catalog.json', {message:'Update APX product catalog',sha,content:encode(JSON.stringify(updated,null,2)+'\n')});
