@@ -1,0 +1,82 @@
+[
+  {
+    "id": "product-lamp",
+    "name": "Geometric lattice lamp",
+    "description": "A sculptural printed light for a console or bedside table.",
+    "photo": "media/product-lamp.jpg",
+    "category": "Lighting",
+    "retail": null,
+    "bulk": null,
+    "availability": "Made to order"
+  },
+  {
+    "id": "product-tortoise",
+    "name": "Tortoise pen holder",
+    "description": "A playful printed organiser for your desk.",
+    "photo": "media/product-tortoise.jpg",
+    "category": "Desk accessories",
+    "retail": null,
+    "bulk": null,
+    "availability": "Made to order"
+  },
+  {
+    "id": "product-figurine",
+    "name": "Custom figurines",
+    "description": "Personalised pieces made from a photograph of a couple, family or pet. Review the model before printing.",
+    "photo": "media/product-figurine.jpg",
+    "category": "Décor & gifts",
+    "retail": null,
+    "bulk": null,
+    "availability": "Made to order"
+  },
+  {
+    "id": "temple-miniature",
+    "name": "Temple miniature",
+    "description": "An architectural display piece with stepped towers and fine detailing, shown here in an ivory finish.",
+    "photo": "media/temple-miniature.jpg",
+    "category": "Scale models",
+    "retail": null,
+    "bulk": null,
+    "availability": "Made to order"
+  },
+  {
+    "id": "bull-showpiece",
+    "name": "Black-and-gold bull",
+    "description": "A charging bull display piece with gold-toned highlights over a dark finish, suited to a desk or shelf.",
+    "photo": "media/bull-showpiece.jpg",
+    "category": "Décor & gifts",
+    "retail": null,
+    "bulk": null,
+    "availability": "Made to order"
+  },
+  {
+    "id": "ornamental-arch",
+    "name": "Ornamental arch model",
+    "description": "A miniature arch with detailed pillars and a decorative crest. A display piece for a shelf or architectural model.",
+    "photo": "media/ornamental-arch.jpg",
+    "category": "Scale models",
+    "retail": null,
+    "bulk": null,
+    "availability": "Made to order"
+  },
+  {
+    "id": "web-decoration",
+    "name": "Spiderweb décor",
+    "description": "A web-shaped accent for seasonal displays or themed décor. Ask about size, colour and mounting options.",
+    "photo": "media/web-decoration.jpg",
+    "category": "Décor & gifts",
+    "retail": null,
+    "bulk": null,
+    "availability": "Made to order"
+  },
+  {
+    "id": "portrait-bust",
+    "name": "Custom portrait bust",
+    "description": "A personalised portrait display with a sculpted head and shoulders. Share a reference photo for a quote.",
+    "photo": "media/portrait-bust.jpg",
+    "category": "Décor & gifts",
+    "retail": null,
+    "bulk": null,
+    "availability": "Made to order"
+  }
+]
