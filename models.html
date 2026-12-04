@@ -2,7 +2,57 @@
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>3D Objects | APX Studio Jaipur</title><link rel="stylesheet" href="style.css"></head>
 <body><header><a class="brand" href="index.html">APX STUDIO</a><details><summary>Menu</summary><nav aria-label="Main navigation"><a href="index.html">Home</a><a href="models.html" aria-current="page">3D Objects</a><a href="interiors.html">Interiors</a><a href="services.html">Services</a><a href="about.html">About</a><a href="contact.html">Contact Us</a></nav></details></header>
-<main><section id="shop" class="shop"><p class="eyebrow">The APX workshop</p><h2>Objects designed in Jaipur.</h2><p>3D-printed pieces for gifting, lighting and everyday use. Ask us about current finishes, pricing and availability.</p><div class="grid"><article class="card"><img loading="lazy" style="display:block;width:100%;max-width:640px;margin:0 auto 1rem;aspect-ratio:4/3;object-fit:contain;background:#eee9df" src="media/product-lamp.jpg" alt="Geometric lattice lamp"><h3>Geometric lattice lamp</h3><p>A sculptural printed light for a console or bedside table.</p><a href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I%27m%20interested%20in%20the%20geometric%20lattice%20lamp.">Enquire about the lamp</a></article><article class="card"><img loading="lazy" style="display:block;width:100%;max-width:640px;margin:0 auto 1rem;aspect-ratio:4/3;object-fit:contain;background:#eee9df" src="media/product-tortoise.jpg" alt="Tortoise pen holder"><h3>Tortoise pen holder</h3><p>A playful printed organiser for your desk.</p><a href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I%27m%20interested%20in%20the%20tortoise%20pen%20holder.">Enquire about the pen holder</a></article><article class="card"><img loading="lazy" style="display:block;width:100%;max-width:640px;margin:0 auto 1rem;aspect-ratio:4/3;object-fit:contain;background:#eee9df" src="media/product-figurine.jpg" alt="Custom figurines"><h3>Custom figurines</h3><p>Personalised pieces made from a photograph of a couple, family or pet. Review the model before printing.</p><a href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I%27d%20like%20a%20quote%20for%20a%20custom%20figurine.">Request a figurine quote</a></article></div></section><section class="olive" id="custom-printing"><p class="eyebrow">Custom printing</p><h2>More to make in 3D.</h2><p>Share your preferred size, colour, quantity and delivery date. The studio will confirm what can be made and quote for your request.</p><div class="grid"><article class="card"><h3>Decorative statues</h3><p>Ask about sculptural animals, display pieces or a custom statue for your space.</p><a href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I'd%20like%20to%20ask%20about%20Decorative%20statues.">Enquire on WhatsApp</a></article><article class="card"><h3>Articulated toys</h3><p>Ask about poseable figures and flexible desk toys in your preferred colours.</p><a href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I'd%20like%20to%20ask%20about%20Articulated%20toys.">Enquire on WhatsApp</a></article><article class="card"><h3>Personalised keychains</h3><p>Request names, initials or a logo for gifting, events or small batches.</p><a href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I'd%20like%20to%20ask%20about%20Personalised%20keychains.">Enquire on WhatsApp</a></article><article class="card"><h3>Desk accessories</h3><p>Ask about printed phone stands, earbud holders and organisers.</p><a href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I'd%20like%20to%20ask%20about%20Desk%20accessories.">Enquire on WhatsApp</a></article><article class="card"><h3>Architectural scale models</h3><p>Share a drawing or reference for a display model or a client presentation.</p><a href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I'd%20like%20to%20ask%20about%20Architectural%20scale%20models.">Enquire on WhatsApp</a></article><article class="card"><h3>Custom prints</h3><p>Send an idea, sketch or 3D file so the studio can review size, finish and feasibility.</p><a href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I'd%20like%20to%20ask%20about%20Custom%20prints.">Enquire on WhatsApp</a></article></div></section><section id="studio-prints" class="olive">
+<main><section id="current-catalog" class="shop" hidden>
+  <p class="eyebrow">APX workshop</p><h2>Shop 3D prints.</h2>
+  <p>Ask about finishes, delivery and bulk quantities on WhatsApp.</p>
+  <div class="grid" id="published-products"></div>
+</section>
+<script>
+(async () => {
+  try {
+    const response = await fetch('catalog.json', {cache:'no-cache'});
+    if (!response.ok) return;
+    const products = await response.json();
+    if (!Array.isArray(products)) return;
+    const money = new Intl.NumberFormat('en-IN', {style:'currency',currency:'INR'});
+    const catalog = document.querySelector('#current-catalog');
+    const grid = catalog.querySelector('#published-products');
+    const el = (tag, value) => {
+      const node = document.createElement(tag);
+      node.textContent = value ?? '';
+      return node;
+    };
+    for (const p of products) {
+      if (!p?.name || p.availability === 'Hidden') continue;
+      const card = el('article'); card.className = 'card';
+      if (/^media\/[a-z0-9-]+\.(jpg|png|webp)$/i.test(p.photo)) {
+        const photo = el('img'); photo.src = p.photo; photo.alt = p.name; photo.loading = 'lazy';
+        photo.style.cssText = 'object-fit:contain;background:#eee9df;margin-bottom:1rem';
+        card.append(photo);
+      }
+      const category = el('p',p.category); category.className = 'eyebrow';
+      card.append(category,el('h3',p.name),el('p',p.description),el('p',p.availability));
+      const links = el('div'); links.className = 'catalog-quotes';
+      for (const [label,value] of [['Retail',p.retail],['Bulk / B2B',p.bulk]]) {
+        const price = Number.isFinite(value) ? money.format(value) : null;
+        const link = el('a', label + (price ? ' · ' + price : ' · Ask for price'));
+        link.href = 'https://wa.me/917014444080?text=' + encodeURIComponent('Hi APX Studio, please share ' + label + ' details for ' + p.name + '. Quantity: ');
+        links.append(link);
+      }
+      card.append(links); grid.append(card);
+    }
+    if (!grid.children.length) grid.append(el('p','New products are coming soon.'));
+    for (const id of ['shop','studio-prints']) {
+      const fallback = document.getElementById(id);
+      if (fallback) fallback.hidden = true;
+    }
+    catalog.hidden = false;
+    if (['#shop','#studio-prints','#current-catalog'].includes(location.hash)) catalog.scrollIntoView();
+  } catch { /* Existing catalog remains available if the managed catalog cannot load. */ }
+})();
+</script>
+
+<section id="shop" class="shop"><p class="eyebrow">The APX workshop</p><h2>Objects designed in Jaipur.</h2><p>3D-printed pieces for gifting, lighting and everyday use. Ask us about current finishes, pricing and availability.</p><div class="grid"><article class="card"><img loading="lazy" style="display:block;width:100%;max-width:640px;margin:0 auto 1rem;aspect-ratio:4/3;object-fit:contain;background:#eee9df" src="media/product-lamp.jpg" alt="Geometric lattice lamp"><h3>Geometric lattice lamp</h3><p>A sculptural printed light for a console or bedside table.</p><a href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I%27m%20interested%20in%20the%20geometric%20lattice%20lamp.">Enquire about the lamp</a></article><article class="card"><img loading="lazy" style="display:block;width:100%;max-width:640px;margin:0 auto 1rem;aspect-ratio:4/3;object-fit:contain;background:#eee9df" src="media/product-tortoise.jpg" alt="Tortoise pen holder"><h3>Tortoise pen holder</h3><p>A playful printed organiser for your desk.</p><a href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I%27m%20interested%20in%20the%20tortoise%20pen%20holder.">Enquire about the pen holder</a></article><article class="card"><img loading="lazy" style="display:block;width:100%;max-width:640px;margin:0 auto 1rem;aspect-ratio:4/3;object-fit:contain;background:#eee9df" src="media/product-figurine.jpg" alt="Custom figurines"><h3>Custom figurines</h3><p>Personalised pieces made from a photograph of a couple, family or pet. Review the model before printing.</p><a href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I%27d%20like%20a%20quote%20for%20a%20custom%20figurine.">Request a figurine quote</a></article></div></section><section class="olive" id="custom-printing"><p class="eyebrow">Custom printing</p><h2>More to make in 3D.</h2><p>Share your preferred size, colour, quantity and delivery date. The studio will confirm what can be made and quote for your request.</p><div class="grid"><article class="card"><h3>Decorative statues</h3><p>Ask about sculptural animals, display pieces or a custom statue for your space.</p><a href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I'd%20like%20to%20ask%20about%20Decorative%20statues.">Enquire on WhatsApp</a></article><article class="card"><h3>Articulated toys</h3><p>Ask about poseable figures and flexible desk toys in your preferred colours.</p><a href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I'd%20like%20to%20ask%20about%20Articulated%20toys.">Enquire on WhatsApp</a></article><article class="card"><h3>Personalised keychains</h3><p>Request names, initials or a logo for gifting, events or small batches.</p><a href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I'd%20like%20to%20ask%20about%20Personalised%20keychains.">Enquire on WhatsApp</a></article><article class="card"><h3>Desk accessories</h3><p>Ask about printed phone stands, earbud holders and organisers.</p><a href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I'd%20like%20to%20ask%20about%20Desk%20accessories.">Enquire on WhatsApp</a></article><article class="card"><h3>Architectural scale models</h3><p>Share a drawing or reference for a display model or a client presentation.</p><a href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I'd%20like%20to%20ask%20about%20Architectural%20scale%20models.">Enquire on WhatsApp</a></article><article class="card"><h3>Custom prints</h3><p>Send an idea, sketch or 3D file so the studio can review size, finish and feasibility.</p><a href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I'd%20like%20to%20ask%20about%20Custom%20prints.">Enquire on WhatsApp</a></article></div></section><section id="studio-prints" class="olive">
   <p class="eyebrow">From the APX workshop</p>
   <h2>See our prints up close.</h2>
   <p>Tell us the size, finish and quantity you have in mind. We'll confirm options and pricing on WhatsApp.</p>
