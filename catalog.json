@@ -31,13 +31,17 @@
   },
   {
     "id": "temple-miniature",
-    "name": "Temple miniature",
-    "description": "An architectural display piece with stepped towers and fine detailing, shown here in an ivory finish.",
-    "photo": "media/temple-miniature.jpg",
+    "photos": [
+      "media/temple-miniature.jpg"
+    ],
+    "video": "",
+    "name": "Jaggannath Temple miniature",
     "category": "Scale models",
-    "retail": null,
-    "bulk": null,
-    "availability": "Made to order"
+    "description": "An architectural display piece with stepped towers and fine detailing, shown here in an ivory finish.",
+    "availability": "Made to order",
+    "retail": 1999,
+    "bulk": 1699,
+    "photo": "media/temple-miniature.jpg"
   },
   {
     "id": "bull-showpiece",
