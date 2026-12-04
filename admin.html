@@ -6,9 +6,10 @@ main{max-width:700px;margin:auto;padding:30px 20px 60px}h1{font-size:clamp(2.5re
 <p><a href="models.html#current-catalog">View public catalog</a></p>
 <div class="row" id="saved-unlock" hidden style="display:none"><button type="button" class="button" id="unlock-passkey">Unlock with fingerprint or phone PIN</button><button type="button" class="button outline" id="forget-passkey">Forget saved unlock</button></div>
 <form id="connect" method="post"><label>GitHub publishing token<input name="token" type="password" autocomplete="off" required placeholder="github_pat_…"></label><p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a fine-grained token on GitHub</a>. Select APX_Studio only and grant Contents read and write. After connecting, you can set up passkey unlock on this device.</p><button class="button">Connect</button></form>
+<p><button type="button" class="button outline" id="enable-passkey">Set up fingerprint or phone PIN</button></p>
 <p id="status" role="status" aria-live="polite"></p>
 <form id="editor" method="post" hidden>
-<div class="row"><button type="button" class="button outline" id="refresh">Reload catalog</button><button type="button" class="button outline" id="lock">Lock editor</button><button type="button" class="button outline" id="enable-passkey">Set up fingerprint or phone PIN</button></div>
+<div class="row"><button type="button" class="button outline" id="refresh">Reload catalog</button><button type="button" class="button outline" id="lock">Lock editor</button></div>
 <div class="row"><label>Find a product<input name="find" type="search" placeholder="Search name or description"></label><label>Filter by category<select name="group"><option value="">All categories</option></select></label></div>
 <label>Product<select name="product"><option value="">Add a new product</option></select></label>
 <fieldset><legend>Product details</legend>
@@ -144,9 +145,14 @@ main{max-width:700px;margin:auto;padding:30px 20px 60px}h1{font-size:clamp(2.5re
     syncUnlock();
     say('Editor locked.');
   };
-  document.querySelector('#enable-passkey').onclick = () => run(async () => {
+  document.querySelector('#enable-passkey').onclick = () => {
+    if (!token) {
+      say('First paste your GitHub token and tap Connect. Then tap this button again to set up phone unlock.');
+      connect.elements.namedItem('token').focus();
+      return;
+    }
+    run(async () => {
     requirePasskey();
-    if (!token) throw Error('Connect with your GitHub token first.');
     const salt = random(32);
     const credential = await navigator.credentials.create({publicKey:{
       challenge:random(32),rp:{name:'APX Catalog Manager'},user:{id:random(32),name:'apx-catalog-owner',displayName:'APX Catalog Owner'},
@@ -162,7 +168,8 @@ main{max-width:700px;margin:auto;padding:30px 20px 60px}h1{font-size:clamp(2.5re
     const encrypted = await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(token));
     localStorage.setItem(vaultKey,JSON.stringify({id:pack(credential.rawId),salt:pack(salt),iv:pack(iv),encrypted:pack(encrypted)}));
     say('Passkey enabled. Next time, unlock using your phone’s fingerprint or screen lock.');
-  });
+    });
+  };
   document.querySelector('#unlock-passkey').onclick = () => run(async () => {
     requirePasskey();
     const saved = vault();
