@@ -5,8 +5,21 @@
 <main><section id="current-catalog" class="shop" hidden>
   <p class="eyebrow">APX workshop</p><h2>Shop 3D prints.</h2>
   <p>Ask about finishes, delivery and bulk quantities on WhatsApp.</p>
+  <div class="catalog-controls">
+    <label>Search products <input id="products-search" type="search" placeholder="Try lamps or statues"></label>
+    <label>Category <select id="products-category"><option value="">All categories</option></select></label>
+    <label>Availability <select id="products-availability"><option value="">Any availability</option></select></label>
+    <label>Sort <select id="products-sort"><option value="">Featured</option><option value="asc">Retail price: low to high</option><option value="desc">Retail price: high to low</option></select></label>
+  </div>
+  <p id="products-count" role="status"></p>
   <div class="grid" id="published-products"></div>
 </section>
+<style>
+#published-products [hidden]{display:none}
+.product-media{margin-top:1rem}
+.product-media summary{cursor:pointer;font-weight:650}
+.product-media img,.product-media video{display:block;width:100%;max-height:320px;object-fit:contain;background:#eee9df;margin:.75rem 0}
+</style>
 <script>
 (async () => {
   try {
@@ -22,16 +35,32 @@
       node.textContent = value ?? '';
       return node;
     };
+    const entries = [];
+    const isPhoto = path => /^media\/[a-z0-9-]+\.(jpg|png|webp)$/i.test(path);
     for (const p of products) {
       if (!p?.name || p.availability === 'Hidden') continue;
       const card = el('article'); card.className = 'card';
-      if (/^media\/[a-z0-9-]+\.(jpg|png|webp)$/i.test(p.photo)) {
-        const photo = el('img'); photo.src = p.photo; photo.alt = p.name; photo.loading = 'lazy';
+      const photos = (Array.isArray(p.photos) ? p.photos : [p.photo]).filter(isPhoto);
+      const videoPath = /^media\/[a-z0-9-]+\.(mp4|webm)$/i.test(p.video) ? p.video : '';
+      if (photos.length) {
+        const photo = el('img'); photo.src = photos[0]; photo.alt = p.name; photo.loading = 'lazy';
         photo.style.cssText = 'object-fit:contain;background:#eee9df;margin-bottom:1rem';
         card.append(photo);
       }
       const category = el('p',p.category); category.className = 'eyebrow';
       card.append(category,el('h3',p.name),el('p',p.description),el('p',p.availability));
+      if (photos.length > 1 || videoPath) {
+        const gallery = el('details'); gallery.className = 'product-media';
+        gallery.append(el('summary', photos.length > 1 && videoPath ? 'More photos and video' : videoPath ? 'Watch product video' : 'More photos'));
+        photos.slice(1).forEach((path,index) => {
+          const photo = el('img'); photo.src = path; photo.alt = p.name + ', view ' + (index + 2); photo.loading = 'lazy'; gallery.append(photo);
+        });
+        if (videoPath) {
+          const video = el('video'); video.controls = true; video.playsInline = true; video.preload = 'none'; video.src = videoPath;
+          video.setAttribute('aria-label',p.name + ' product video'); gallery.append(video);
+        }
+        card.append(gallery);
+      }
       const links = el('div'); links.className = 'catalog-quotes';
       for (const [label,value] of [['Retail',p.retail],['Bulk / B2B',p.bulk]]) {
         const price = Number.isFinite(value) ? money.format(value) : null;
@@ -39,9 +68,33 @@
         link.href = 'https://wa.me/917014444080?text=' + encodeURIComponent('Hi APX Studio, please share ' + label + ' details for ' + p.name + '. Quantity: ');
         links.append(link);
       }
-      card.append(links); grid.append(card);
+      card.append(links); entries.push({product:p,card});
     }
-    if (!grid.children.length) grid.append(el('p','New products are coming soon.'));
+    const search = catalog.querySelector('#products-search');
+    const category = catalog.querySelector('#products-category');
+    const availability = catalog.querySelector('#products-availability');
+    const sort = catalog.querySelector('#products-sort');
+    const count = catalog.querySelector('#products-count');
+    for (const [select,key] of [[category,'category'],[availability,'availability']]) {
+      for (const value of [...new Set(entries.map(({product}) => product[key]).filter(Boolean))].sort()) select.add(new Option(value,value));
+    }
+    function render() {
+      const terms = search.value.trim().toLowerCase().split(/\s+/);
+      const matches = entries.filter(({product:p}) => (!category.value || p.category === category.value) &&
+        (!availability.value || p.availability === availability.value) &&
+        terms.every(term => [p.name,p.category,p.description].join(' ').toLowerCase().includes(term)));
+      if (sort.value) matches.sort((a,b) => {
+        const left = a.product.retail, right = b.product.retail;
+        if (!Number.isFinite(left)) return Number.isFinite(right) ? 1 : 0;
+        if (!Number.isFinite(right)) return -1;
+        return sort.value === 'asc' ? left - right : right - left;
+      });
+      grid.replaceChildren(...matches.map(({card}) => card));
+      count.textContent = matches.length ? matches.length + (matches.length === 1 ? ' product' : ' products') : 'No matching products.';
+    }
+    search.addEventListener('input',render);
+    for (const select of [category,availability,sort]) select.addEventListener('change',render);
+    render();
     for (const id of ['shop','studio-prints']) {
       const fallback = document.getElementById(id);
       if (fallback) fallback.hidden = true;
