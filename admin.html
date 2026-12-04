@@ -1,0 +1,136 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#a14834"><title>APX Catalog Manager</title><link rel="manifest" href="admin.webmanifest"><link rel="stylesheet" href="style.css">
+<style>
+main{max-width:700px;margin:auto;padding:30px 20px 60px}h1{font-size:clamp(2.5rem,9vw,4rem);letter-spacing:-.04em}label{display:grid;gap:4px;margin:12px 0;font-weight:650}input,select,textarea,button{font:inherit}input,select,textarea{width:100%;padding:10px;border:1px solid #867b71;background:white;color:var(--ink);border-radius:5px}button{cursor:pointer;min-height:44px}button:disabled{opacity:.55}fieldset{border:1px solid var(--line);margin:22px 0;padding:16px}.row{display:flex;flex-wrap:wrap;gap:12px}.row label{flex:1 1 160px}small{display:block}#preview{max-height:180px;max-width:100%;margin-block:8px}
+</style></head><body><main>
+<p class="eyebrow">APX Studio</p><h1>Catalog Manager</h1><p>Add a product or update its photo, prices and availability. Publishing sends the update to GitHub Pages.</p>
+<p><a href="models.html#current-catalog">View public catalog</a></p>
+<form id="connect"><label>GitHub publishing token<input name="token" type="password" autocomplete="off" required placeholder="github_pat_…"></label><p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a fine-grained token on GitHub</a>. Select APX_Studio only and grant Contents read and write.</p><button class="button">Connect</button></form>
+<p id="status" role="status" aria-live="polite"></p>
+<form id="editor" hidden>
+<div class="row"><button type="button" class="button outline" id="refresh">Reload catalog</button><button type="button" class="button outline" id="lock">Lock editor</button></div>
+<label>Product<select name="product"><option value="">Add a new product</option></select></label>
+<fieldset><legend>Product details</legend>
+<label>Name<input name="name" maxlength="90" required></label>
+<label>Category<input name="category" maxlength="60" required placeholder="Lamps, statues, keychains…"></label>
+<label>Description<textarea name="description" rows="3" maxlength="800" required></textarea></label>
+<div class="row"><label>Retail price (₹)<input name="retail" type="number" min="0" max="10000000" step=".01" inputmode="decimal" placeholder="Leave blank for a quote"></label><label>Bulk unit price (₹)<input name="bulk" type="number" min="0" max="10000000" step=".01" inputmode="decimal" placeholder="Leave blank for a quote"></label></div>
+<label>Availability<select name="availability"><option>Made to order</option><option>In stock</option><option>Sold out</option><option>Hidden</option></select></label>
+<label>Product photo<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<small>Choose a JPG, PNG or WebP up to 20 MB. Leave blank to keep the existing photo.</small><img id="preview" alt="Product preview" hidden>
+</fieldset><button class="button" id="publish">Publish product</button>
+</form>
+<script>
+(() => {
+  const api = 'https://api.github.com/repos/garvit2109/APX_Studio/contents/';
+  const connect = document.querySelector('#connect'), editor = document.querySelector('#editor');
+  const status = document.querySelector('#status'), preview = document.querySelector('#preview');
+  const field = name => editor.elements.namedItem(name);
+  let token = '', products = [], sha = '', busy = false, objectUrl = '';
+  const say = message => { status.textContent = message; };
+  const encode = str => btoa(Array.from(new TextEncoder().encode(str), b => String.fromCharCode(b)).join(''));
+  async function request(path, body) {
+    const response = await fetch(api + path + (body ? '' : '?ref=main'), {
+      method: body ? 'PUT' : 'GET', cache: 'no-store', redirect: 'error',
+      headers: {Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json'},
+      ...(body ? {body: JSON.stringify({...body, branch:'main'})} : {})
+    });
+    if (!response.ok) {
+      const messages = {401:'GitHub rejected the token. Reconnect with a current token.',403:'Check that your token can write Contents in APX_Studio.',409:'The catalog changed in another session. Reload it before retrying.',422:'GitHub rejected the update. Reload the catalog and check your permissions.'};
+      throw Error(messages[response.status] || 'GitHub request failed (' + response.status + ').');
+    }
+    return response.json();
+  }
+  function showPhoto(path) {
+    if (objectUrl && path !== objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = ''; }
+    preview.hidden = !path;
+    if (path) preview.src = path; else preview.removeAttribute('src');
+  }
+  function fill() {
+    const product = products.find(p => p.id === field('product').value);
+    for (const name of ['name','category','description','retail','bulk','availability']) {
+      field(name).value = product?.[name] ?? (name === 'availability' ? 'Made to order' : '');
+    }
+    field('photo').value = '';
+    showPhoto(product?.photo || '');
+  }
+  function choices(id = '') {
+    field('product').replaceChildren(new Option('Add a new product', ''), ...products.map(p => new Option(p.name, p.id)));
+    field('product').value = id;
+    fill();
+  }
+  async function load() {
+    const file = await request('catalog.json');
+    const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(file.content), c => c.charCodeAt(0))));
+    if (!Array.isArray(data)) throw Error('The catalog file is invalid.');
+    products = data;
+    sha = file.sha;
+    choices();
+  }
+  async function run(task) {
+    if (busy) return;
+    busy = true;
+    const controls = [...document.querySelectorAll('button,input,select,textarea')];
+    for (const control of controls) control.disabled = true;
+    try { await task(); } catch (error) { say(error.message || 'Something went wrong.'); }
+    finally { for (const control of controls) control.disabled = false; busy = false; }
+  }
+  connect.addEventListener('submit', event => {
+    event.preventDefault();
+    run(async () => {
+      const input = connect.elements.namedItem('token');
+      token = input.value.trim();
+      input.value = '';
+      if (!token.startsWith('github_pat_')) { token = ''; throw Error('Use a fine-grained GitHub token.'); }
+      try { await load(); } catch (error) { token = ''; throw error; }
+      connect.hidden = true; editor.hidden = false; say('Connected. Choose a product or add a new one.');
+    });
+  });
+  document.querySelector('#refresh').onclick = () => run(async () => { await load(); say('Catalog reloaded.'); });
+  document.querySelector('#lock').onclick = () => {
+    token = ''; products = []; sha = ''; editor.reset(); choices(); editor.hidden = true; connect.hidden = false;
+    say('Editor locked.');
+  };
+  field('product').onchange = fill;
+  field('photo').onchange = () => {
+    showPhoto('');
+    const file = field('photo').files[0];
+    if (file) { objectUrl = URL.createObjectURL(file); showPhoto(objectUrl); }
+    else showPhoto(products.find(p => p.id === field('product').value)?.photo || '');
+  };
+  async function resizePhoto(file) {
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 20 * 1024 * 1024) throw Error('Choose a JPG, PNG or WebP up to 20 MB.');
+    const bitmap = await createImageBitmap(file);
+    try {
+      const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/jpeg', .84).split(',')[1];
+    } finally { bitmap.close(); }
+  }
+  editor.addEventListener('submit', event => {
+    event.preventDefault();
+    run(async () => {
+      const id = field('product').value || crypto.randomUUID();
+      const product = {id, photo:products.find(p => p.id === id)?.photo || ''};
+      for (const name of ['name','category','description','availability']) product[name] = field(name).value.trim();
+      if (!product.name || !product.category || !product.description) throw Error('Enter the name, category and description.');
+      for (const name of ['retail','bulk']) product[name] = field(name).value === '' ? null : Number(field(name).value);
+      const photo = field('photo').files[0];
+      say('Publishing…');
+      if (photo) {
+        const imagePath = 'media/catalog-' + crypto.randomUUID() + '.jpg';
+        await request(imagePath, {message:'Upload catalog product photo',content:await resizePhoto(photo)});
+        product.photo = imagePath;
+      }
+      const updated = products.some(p => p.id === id) ? products.map(p => p.id === id ? product : p) : [product, ...products];
+      const result = await request('catalog.json', {message:'Update APX product catalog',sha,content:encode(JSON.stringify(updated,null,2)+'\n')});
+      products = updated; sha = result.content.sha; choices(id);
+      say('Saved to GitHub. GitHub Pages will publish the updated catalog shortly.');
+    });
+  });
+})();
+</script></main></body></html>
