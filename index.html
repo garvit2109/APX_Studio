@@ -3,106 +3,99 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Home | APX Studio Jaipur</title><link rel="stylesheet" href="style.css"></head>
 <body><header><a class="brand" href="index.html">APX STUDIO</a><details><summary>Menu</summary><nav aria-label="Main navigation"><a href="index.html" aria-current="page">Home</a><a href="models.html">3D Objects</a><a href="interiors.html">Interiors</a><a href="services.html">Services</a><a href="about.html">About</a><a href="contact.html">Contact Us</a></nav></details></header>
 <main>
-<div class="hero"><div class="intro"><p class="eyebrow">APX Studio · 3D printing & custom gifts</p><h1>Made in 3D. Made to keep.</h1><p>Discover sculptural lighting, desk objects and personalised figurines made from your photos. Explore our interior design and construction work, too.</p><div class="actions"><a class="button" href="models.html">Browse 3D products</a><a class="button outline" href="interiors.html">Explore interiors</a></div></div><figure class="print-stage" id="print-stage">
-  <img src="3d-product-hero.jpg" alt="Illustrative 3D-printed lighting, desk accessories and figurines" fetchpriority="high">
-  <canvas aria-hidden="true" hidden></canvas>
-  <figcaption hidden>
-    <div><strong>Fluted vessel</strong><small>Interactive print concept · Drag to rotate</small></div>
-    <div class="orbit-controls"><button type="button" data-turn="-1" aria-label="Rotate left">↶</button><button type="button" data-turn="1" aria-label="Rotate right">↷</button></div>
-  </figcaption>
-</figure>
 <style>
-.hero .print-stage{margin:0;background:#35221e;color:#fff4e8;min-height:490px;overflow:hidden;isolation:isolate}
-.print-stage canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab}
-.print-stage canvas:active{cursor:grabbing}
-.print-stage figcaption{position:absolute;inset:auto 0 0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px clamp(14px,3vw,30px);background:#2d1d1be8;color:#fff4e8;font-size:1rem}
-.print-stage small{display:block;font-size:.85rem}
-.print-stage [hidden]{display:none}
-.orbit-controls{display:flex;gap:6px}.orbit-controls button{width:44px;height:44px;border:1px solid #af8e7f;border-radius:50%;background:transparent;color:inherit;font:1.35rem system-ui;cursor:pointer}
-@media(max-width:760px){.hero .print-stage{min-height:clamp(340px,100vw,425px)}}
+.apx-story{background:#1d1412;color:#fff3e7;--story-muted:#f3dbc9}
+.apx-chapter{position:relative;isolation:isolate;display:flex;align-items:center;min-height:clamp(610px,calc(100svh - 80px),950px);overflow:hidden;padding-block:clamp(55px,8vw,120px)}
+.apx-chapter::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,#1c1210 1%,#1c1210ed 28%,#1c12106b 65%,#1c121034),linear-gradient(0deg,#1d1412,transparent 27%)}
+.apx-chapter + .apx-chapter{border-top:1px solid #e4a17b35}
+.apx-chapter .scene{position:absolute;z-index:-2;inset:0;width:100%;height:100%;object-fit:cover;object-position:65% center;transform:translate3d(0,var(--scene-y,0px),0) scale(1.11)}
+.apx-chapter .scene.product{inset:6% 0 6% auto;width:65%;height:88%;object-fit:contain;object-position:70% center;transform:translate3d(0,var(--scene-y,0px),0)}
+.apx-chapter .story-copy{position:relative;width:min(100%,640px)}
+.apx-chapter .story-label{color:#f0b898;font-size:.875rem;font-weight:750;text-transform:uppercase;letter-spacing:.15em;margin-bottom:1.1rem}
+.apx-chapter h1,.apx-chapter h2{font-size:clamp(3.2rem,8vw,8rem);line-height:.98;letter-spacing:-.065em;text-wrap:balance}
+.apx-chapter p:not(.story-label){color:var(--story-muted);font-size:clamp(1rem,1.4vw,1.2rem);max-width:41ch}
+.apx-chapter .outline{color:#fff3e7;border-color:#d4ac96}
+.story-prefs{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px max(5vw,calc((100vw - 1340px)/2));border-top:1px solid #e4a17b35}
+.story-prefs a,.story-prefs button{color:#fff3e7;background:transparent;border:0;font:inherit}
+.story-prefs button{min-height:44px;text-decoration:underline;cursor:pointer}
+@media(max-width:700px){
+  .apx-chapter{align-items:end;min-height:max(610px,calc(100svh - 76px));padding-block:285px 40px}
+  .apx-chapter::after{background:linear-gradient(0deg,#1d1412 5%,#1d1412 34%,#1d14124f 66%,#1d141214)}
+  .apx-chapter .scene,.apx-chapter .scene.product{inset:0 0 auto;width:100%;height:62%;object-position:center top}
+  .apx-chapter .scene.product{height:57%;object-position:center}
+  .apx-chapter h1,.apx-chapter h2{font-size:clamp(2.85rem,11vw,4.4rem)}
+}
+@media(prefers-reduced-motion:reduce){.apx-chapter .scene,.apx-chapter .scene.product{transform:none}}
+.apx-story[data-motion="off"] .scene{transform:none}
 </style>
+<div class="apx-story" id="apx-story">
+  <section class="apx-chapter" id="story-workshop">
+    <img class="scene" src="3d-product-hero.jpg" alt="Illustrative workshop collection with a fluted lamp, desk organiser and figurine" fetchpriority="high">
+    <div class="story-copy">
+      <p class="story-label">APX Studio · Jaipur</p><h1>Made in 3D.<br>Made to keep.</h1>
+      <p>Sculptural lighting, personalised gifts and architectural miniatures. Designed, printed and finished in Jaipur.</p>
+      <div class="actions"><a class="button" href="models.html#current-catalog">Browse 3D products</a><a class="button outline" href="#story-print">Explore the workshop</a></div>
+    </div>
+  </section>
+  <section class="apx-chapter" id="story-print">
+    <img class="scene product" src="media/bull-showpiece.jpg" alt="Black-and-gold 3D printed bull showpiece" loading="lazy">
+    <div class="story-copy">
+      <p class="story-label">Print & finish</p><h2>Built layer by layer.</h2>
+      <p>A print starts with a digital model. We choose the scale, then print and finish the piece to bring out its form and texture.</p>
+      <div class="actions"><a class="button outline" href="models.html#current-catalog">See finished prints</a></div>
+    </div>
+  </section>
+  <section class="apx-chapter" id="story-scale">
+    <img class="scene product" src="media/temple-miniature.jpg" alt="Ivory temple miniature with stepped towers" loading="lazy">
+    <div class="story-copy">
+      <p class="story-label">Architectural models</p><h2>Architecture you can hold.</h2>
+      <p>A stepped temple tower, an ornamental arch, a building in miniature. Send a photo, drawing or 3D file to discuss a scale model.</p>
+      <div class="actions"><a class="button outline" href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I%27d%20like%20to%20discuss%20an%20architectural%20scale%20model.">Discuss a model</a></div>
+    </div>
+  </section>
+  <section class="apx-chapter" id="story-interiors">
+    <img class="scene" src="media/material-and-light.jpg" alt="Interior concept with curved joinery and warm lighting" loading="lazy">
+    <div class="story-copy">
+      <p class="story-label">Interiors & construction</p><h2>From a model to a room.</h2>
+      <p>We plan spaces, visualise materials and coordinate the build. Explore the design gallery or get in touch about your project.</p>
+      <div class="actions"><a class="button" href="interiors.html">Explore interiors</a><a class="button outline" href="contact.html">Contact the studio</a></div>
+    </div>
+  </section>
+  <div class="story-prefs"><a href="#story-workshop">Back to the start</a><button type="button" id="story-motion" aria-pressed="false" hidden>Turn off motion</button></div>
+</div>
 <script>
 (() => {
-  const stage = document.querySelector('#print-stage');
-  const canvas = stage.querySelector('canvas');
-  const ctx = canvas.getContext('2d');
-  if (!ctx || !window.ResizeObserver) return;
-  const columns = 72, rows = 28, vertices = [], faces = [];
-  const tau = Math.PI * 2;
-  // The inner return closes the rim and leaves the opening visible from above.
-  for (let ring = 0; ring <= rows + 3; ring++) {
-    const t = Math.min(1,ring / rows);
-    const y = ring <= rows ? 1.16 - 2.32*t : -1.16 + (ring-rows-1)*.26;
-    for (let i = 0; i < columns; i++) {
-      const angle = tau*i/columns;
-      const profile = .62 + .23*Math.sin(Math.PI*t)**1.3 - .10*Math.exp(-((t-.84)**2)*32);
-      const rib = .065*Math.cos(18*angle + 1.75*t);
-      const radius = ring <= rows ? profile + rib : .49 - .035*(ring-rows-1);
-      vertices.push([radius*Math.cos(angle),y,.84*radius*Math.sin(angle)]);
-      if (ring) {
-        const j = (i+1)%columns;
-        faces.push([(ring-1)*columns+i,(ring-1)*columns+j,ring*columns+j,ring*columns+i,ring>rows]);
-      }
-    }
-  }
-  let angle = .2, pointer = null, pending = false;
-  function render() {
-    pending = false;
-    const {width,height} = stage.getBoundingClientRect();
-    if (!width || !height) return;
-    const dpr = Math.min(window.devicePixelRatio || 1,1.6);
-    const w = Math.round(width*dpr), h = Math.round(height*dpr);
-    if (canvas.width !== w || canvas.height !== h) { canvas.width=w; canvas.height=h; }
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    const ambient = ctx.createRadialGradient(width*.43,height*.39,0,width*.43,height*.39,Math.max(width,height)*.76);
-    ambient.addColorStop(0,'#804e3b'); ambient.addColorStop(1,'#291b19');
-    ctx.fillStyle=ambient; ctx.fillRect(0,0,width,height);
-    const unit=Math.min(width/4.2,(height-78)/3.55), centerY=(height-65)*.47;
-    ctx.save();ctx.translate(width/2,centerY+unit*1.19);ctx.scale(1,.24);
-    const shadow=ctx.createRadialGradient(0,0,0,0,0,unit*1.65);
-    shadow.addColorStop(0,'#1f1010bb');shadow.addColorStop(1,'#1f101000');
-    ctx.fillStyle=shadow;ctx.fillRect(-unit*2,-unit*2,unit*4,unit*4);ctx.restore();
-    const c=Math.cos(angle), s=Math.sin(angle), tilt=.29;
-    const projected=vertices.map(([x,y,z])=>{
-      const vx=x*c-z*s, vz=x*s+z*c;
-      const vy=y*Math.cos(tilt)-vz*Math.sin(tilt), depth=y*Math.sin(tilt)+vz*Math.cos(tilt);
-      const scale=unit*6/(6-depth);
-      return [width/2+vx*scale,centerY+vy*scale,depth,vx,vy];
-    });
-    const surface=faces.map(([a,b,c,d,inner])=>{
-      const points=[projected[a],projected[b],projected[c],projected[d]];
-      const mean=points.reduce((sum,p)=>sum+p[2],0)/4;
-      const [p,q,r]=points, u=q.map((n,i)=>n-p[i]), v=r.map((n,i)=>n-p[i]);
-      const nx=u[4]*v[2]-u[2]*v[4], ny=u[2]*v[3]-u[3]*v[2], nz=u[3]*v[4]-u[4]*v[3];
-      const norm=Math.hypot(nx,ny,nz)||1;
-      const light=Math.max(0,(nx*.51+ny*.65+nz*.56)/norm);
-      return {points,mean,light,inner};
-    }).sort((a,b)=>a.mean-b.mean);
-    for (const {points,light,inner} of surface) {
-      const l=(inner?28:41)+light*(inner?22:32);
-      ctx.fillStyle=ctx.strokeStyle='hsl(22 68% '+l+'%)';
-      ctx.lineWidth=.65; ctx.beginPath();
-      points.forEach(([x,y],i)=>i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
-      ctx.closePath();ctx.fill();ctx.stroke();
+  const story=document.querySelector('#apx-story'), button=document.querySelector('#story-motion');
+  const chapters=[...story.querySelectorAll('.apx-chapter')];
+  const preference=matchMedia('(prefers-reduced-motion: reduce)');
+  let off=preference.matches, pending=false;
+  try { off=off || localStorage.getItem('apx.story.motion')==='off'; } catch {}
+  function render(){
+    pending=false;
+    for(const chapter of chapters){
+      const rect=chapter.getBoundingClientRect();
+      if(off || preference.matches){chapter.style.removeProperty('--scene-y');continue;}
+      if(rect.bottom<0 || rect.top>innerHeight)continue;
+      const offset=Math.max(-24,Math.min(24,(innerHeight/2-rect.top-rect.height/2)*.06));
+      chapter.style.setProperty('--scene-y',offset+'px');
     }
   }
   function schedule(){if(!pending){pending=true;requestAnimationFrame(render);}}
-  canvas.addEventListener('pointerdown',event=>{
-    if(pointer || event.button!==0)return;
-    pointer={id:event.pointerId,x:event.clientX};canvas.setPointerCapture(event.pointerId);
+  function sync(){
+    story.dataset.motion=off?'off':'on';
+    button.hidden=preference.matches;
+    button.textContent=off?'Turn on motion':'Turn off motion';
+    schedule();
+  }
+  button.removeAttribute('aria-pressed');
+  button.addEventListener('click',()=>{
+    off=!off;try{localStorage.setItem('apx.story.motion',off?'off':'on');}catch{}sync();
   });
-  canvas.addEventListener('pointermove',event=>{
-    if(pointer?.id!==event.pointerId)return;
-    angle=(angle+(event.clientX-pointer.x)*.014)%tau;pointer.x=event.clientX;schedule();
-  });
-  for(const type of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(type,event=>{if(pointer?.id===event.pointerId)pointer=null;});
-  stage.querySelectorAll('[data-turn]').forEach(button=>button.onclick=()=>{angle=(angle+Number(button.dataset.turn)*.42)%tau;schedule();});
-  render();
-  canvas.hidden=false;stage.querySelector('img').hidden=true;stage.querySelector('figcaption').hidden=false;
-  new ResizeObserver(schedule).observe(stage);
+  addEventListener('scroll',schedule,{passive:true});addEventListener('resize',schedule);
+  preference.addEventListener('change',sync);sync();
 })();
 </script>
-</div>
+
 <section id="objects" class="shop"><p class="eyebrow">The APX workshop</p><h2>Objects designed in Jaipur.</h2><p>3D-printed pieces for gifting, lighting and everyday use. Explore statues, figurines, articulated toys, keychains and desk accessories.</p><div class="grid"><article class="card"><h3>Geometric lattice lamp</h3><p>A sculptural printed light for a console or bedside table.</p><a href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I%27m%20interested%20in%20the%20geometric%20lattice%20lamp.">Enquire about the lamp</a></article><article class="card"><h3>Tortoise pen holder</h3><p>A playful printed organiser for your desk.</p><a href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I%27m%20interested%20in%20the%20tortoise%20pen%20holder.">Enquire about the pen holder</a></article><article class="card"><h3>Custom figurines</h3><p>Personalised pieces made from a photograph of a couple, family or pet. Review the model before printing.</p><a href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I%27d%20like%20a%20quote%20for%20a%20custom%20figurine.">Request a figurine quote</a></article></div></section><section class="shop" style="padding-top:0"><a class="button" href="models.html#custom-printing">See more 3D products</a></section><section id="interiors"><p class="eyebrow">Interiors</p><h2>Rooms designed for daily life.</h2><p>Explore the spaces APX Studio can design and build. The images below illustrate the proposed photography direction.</p><div class="grid">
 <article><img loading="lazy" src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&amp;fit=crop&amp;w=850&amp;q=85" alt="Interior design reference with a light neutral palette"><h3>Living spaces</h3><p>Furniture layouts, layered lighting and materials suited to how you live.</p></article>
 <article><img loading="lazy" src="https://images.unsplash.com/photo-1556911220-bff31c812dba?auto=format&amp;fit=crop&amp;w=850&amp;q=85" alt="Kitchen design reference"><h3>Kitchens & dining</h3><p>Storage, work surfaces and circulation planned together.</p></article>
@@ -111,5 +104,5 @@
 <section id="services" class="olive"><p class="eyebrow">Services</p><h2>One team, from plan to handover.</h2><div class="grid"><article><h3>Interior design</h3><p>Space planning, materials, modular kitchens, wardrobes and lighting.</p></article><article><h3>Construction</h3><p>Civil work, renovations, site supervision and turnkey execution.</p></article><article><h3>3D visualisation</h3><p>Renders and walkthroughs to help you review the space before work begins.</p></article></div><div class="actions"><a class="button" href="contact.html">Discuss your project</a></div></section>
 
 <section id="contact" class="olive split"><div><p class="eyebrow">Start a conversation</p><h2>Have a space in mind?</h2><p>Tell us where your project is and what you’d like to change. A floor plan or a few reference images can help us get started.</p><div class="actions"><a class="button" href="https://wa.me/917014444080?text=Hi%20APX%20Studio%2C%20I%27d%20like%20to%20discuss%20an%20interior%20project.">Message on WhatsApp</a><a class="button outline" href="tel:+917014444080">Call the studio</a></div></div><div><dl><dt>Visit APX Studio</dt><dd>238-B, Purohit Pada, Near Bramhpuri Bus Stand, Jaipur, 302002<br><a class="instagram-link" href="https://www.instagram.com/apxstudio.in/" aria-label="APX Studio on Instagram"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg><span>@apxstudio.in</span></a><br><a href="https://maps.app.goo.gl/C5kin8yjQS5HqE7t8">Get directions</a></dd><dt>Phone</dt><dd><a href="tel:+917014444080">+91 70144 44080</a></dd></dl></div></section>
-</main><footer><a class="brand" href="index.html">APX STUDIO</a><span>Interiors · Construction · 3D Design</span><span>Redesign preview · Reference photography</span></footer>
+</main><footer><a class="brand" href="index.html">APX STUDIO</a><span>Interiors · Construction · 3D Design</span><span>Jaipur, Rajasthan</span></footer>
 </body></html>
