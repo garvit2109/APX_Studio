@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f3fc">
+<title>Podcast Guests</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="stylesheet" href="./style.css">
+<main>
+  <header><img src="./icon.svg" width="48" height="48" alt=""><h1>Podcast Guests</h1></header>
+  <p id="message" role="status"></p>
+  <form id="login" class="card" hidden>
+    <h2>Team sign-in</h2>
+    <label>Username or owner email<input name="identifier" autocomplete="username" autocapitalize="none" required></label>
+    <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+    <button>Sign in</button>
+  </form>
+  <section id="workspace" hidden aria-label="Guest workspace">
+    <div class="toolbar"><span id="access"></span><button id="logout" class="quiet">Sign out</button></div>
+    <p id="sync" role="status"></p>
+    <div id="owner" class="toolbar" hidden><button id="add">+ Add guest</button><button id="manage" class="quiet">Manage access</button></div>
+    <form id="editor" class="card" hidden>
+      <h2 id="editor-title"></h2><div id="fields"></div>
+      <div class="toolbar"><button>Save guest</button><button type="button" class="quiet" id="cancel">Cancel</button></div>
+    </form>
+    <section id="team" class="card" hidden>
+      <h2>Team access</h2>
+      <form id="grant"><label>Viewer username<input name="username" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,31}" autocapitalize="none" required></label><button>Grant view access</button></form>
+      <div id="viewers"></div>
+    </section>
+    <section id="list" aria-label="Guest list">
+      <div class="filters"><label>Search guests<input id="search" type="search" placeholder="Name, topic, city or category"></label><label>Status<select id="filter"><option value="all">All statuses</option></select></label></div>
+      <p id="count"></p><div id="cards"></div>
+    </section>
+  </section>
+</main>
+<script src="./app.js" type="module"></script>
+</html>
