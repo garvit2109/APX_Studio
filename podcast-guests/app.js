@@ -1,4 +1,4 @@
-import { config } from './config.js?v=passkey2';
+import { config } from './config.js?v=remember1';
 
 const el = id => document.getElementById(id);
 const statuses = ['', 'Idea', 'Contacted', 'Confirmed', 'Recorded', 'Published'];
@@ -9,54 +9,55 @@ const fields = [
 ];
 let session, role, editId, refreshing;
 let guests = [], viewers = [];
-const supportsPasskeys = config.passkeys && window.isSecureContext && Boolean(window.PublicKeyCredential);
+const storageKey = 'podcast-guests-session-v1';
+let remember = false;
 
-function decodeKey(value) {
-  return Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), ch => ch.charCodeAt(0));
-}
-
-function encodeKey(value) {
-  return btoa(Array.from(new Uint8Array(value), byte => String.fromCharCode(byte)).join(''))
-    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function credentialJSON(credential) {
-  if (credential.toJSON) return credential.toJSON();
-  const response = {};
-  for (const field of ['clientDataJSON', 'attestationObject', 'authenticatorData', 'signature', 'userHandle']) {
-    if (credential.response[field] != null) response[field] = encodeKey(credential.response[field]);
+function savedSession() {
+  try {
+    const value = JSON.parse(localStorage.getItem(storageKey));
+    return value?.access_token && value?.refresh_token && Number.isFinite(value.expiresAt) ? value : null;
+  } catch {
+    return null;
   }
-  if (credential.response.getTransports) response.transports = credential.response.getTransports();
-  return {
-    id: credential.id, rawId: encodeKey(credential.rawId), type: credential.type,
-    response, clientExtensionResults: credential.getClientExtensionResults(),
-    authenticatorAttachment: credential.authenticatorAttachment,
+}
+
+function saveSession(value) {
+  try {
+    if (!value) localStorage.removeItem(storageKey);
+    else {
+      const { access_token, refresh_token, expiresAt } = value;
+      localStorage.setItem(storageKey, JSON.stringify({ access_token, refresh_token, expiresAt }));
+    }
+  } catch {
+    if (value) el('message').textContent = 'This browser could not remember your sign-in.';
+  }
+}
+
+async function renew(current) {
+  const rotate = async () => {
+    if (session !== current) return;
+    const saved = remember ? savedSession() : null;
+    if (saved && saved.refresh_token !== current.refresh_token) {
+      Object.assign(current, saved);
+      if (Date.now() < current.expiresAt - 60000) return;
+    }
+    const updated = await api('/auth/v1/token?grant_type=refresh_token', {
+      method: 'POST', body: { refresh_token: current.refresh_token }, token: null,
+    });
+    if (session !== current) return;
+    Object.assign(current, updated, { expiresAt: Date.now() + updated.expires_in * 1000 });
+    if (remember) saveSession(current);
   };
+  if (remember && navigator.locks) await navigator.locks.request(storageKey, rotate);
+  else await rotate();
 }
 
-async function runPasskey(mode, current = null) {
-  const endpoint = '/auth/v1/passkeys/' + mode;
-  const { options, challenge_id } = await api(endpoint + '/options', {
-    method: 'POST', body: {}, token: current?.access_token ?? null,
-  });
-  const publicKey = { ...options, challenge: decodeKey(options.challenge) };
-  for (const field of ['allowCredentials', 'excludeCredentials']) {
-    if (options[field]) publicKey[field] = options[field].map(item => ({ ...item, id: decodeKey(item.id) }));
-  }
-  if (options.user) publicKey.user = { ...options.user, id: decodeKey(options.user.id) };
-  const credential = mode === 'registration'
-    ? await navigator.credentials.create({ publicKey })
-    : await navigator.credentials.get({ publicKey });
-  if (!credential) throw new Error('No passkey was selected. You can still sign in with your password.');
-  if (current && session !== current) throw new Error('Sign in again to finish setting up a passkey.');
-  return api(endpoint + '/verify', {
-    method: 'POST', body: { challenge_id, credential: credentialJSON(credential) },
-    token: current?.access_token ?? null,
-  });
-}
-
-function startSession(data) {
-  session = { ...data, expiresAt: Date.now() + data.expires_in * 1000 };
+function startSession(data, keep, restored = false) {
+  remember = keep;
+  session = restored ? data : { ...data, expiresAt: Date.now() + data.expires_in * 1000 };
+  if (!restored) saveSession(remember ? session : null);
+  el('access').textContent = 'Checking access…';
+  el('sync').textContent = '';
   el('login').reset();
   el('login').hidden = true;
   el('workspace').hidden = false;
@@ -96,7 +97,11 @@ async function api(path, { method = 'GET', body, token = session?.access_token }
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
   const data = response.status === 204 ? null : await response.json();
-  if (!response.ok) throw new Error(data?.message || data?.msg || 'Request failed.');
+  if (!response.ok) {
+    const error = new Error(data?.message || data?.msg || 'Request failed.');
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 
@@ -171,11 +176,17 @@ async function refresh() {
   refreshing = true;
   try {
     if (Date.now() >= current.expiresAt - 60000) {
-      const updated = await api('/auth/v1/token?grant_type=refresh_token', {
-        method: 'POST', body: { refresh_token: current.refresh_token }, token: null,
-      });
+      try {
+        await renew(current);
+      } catch (error) {
+        if (session === current && [400, 401, 403].includes(error.status)) {
+          clearSession();
+          el('message').textContent = 'Your saved session expired. Sign in again.';
+          return;
+        }
+        throw error;
+      }
       if (session !== current) return;
-      Object.assign(current, updated, { expiresAt: Date.now() + updated.expires_in * 1000 });
     }
     const access = await api('/rest/v1/rpc/podcast_role', { method: 'POST', body: {} });
     const canRead = access === 'owner' || access === 'viewer';
@@ -186,7 +197,6 @@ async function refresh() {
     if (changedRole) showPanel('list');
     role = access;
     el('owner').hidden = access !== 'owner';
-    el('passkey-register').hidden = !supportsPasskeys || !canRead;
     el('list').hidden = !canRead || !el('editor').hidden || !el('team').hidden;
     el('access').textContent = access === 'owner' ? 'Owner' : canRead ? 'Read-only team view' : 'Access required';
     el('sync').textContent = canRead ? '● Live list · refreshes every 5 seconds' : 'Ask the owner to grant access to your username.';
@@ -204,7 +214,6 @@ async function refresh() {
     guests = [];
     viewers = [];
     el('owner').hidden = true;
-    el('passkey-register').hidden = true;
     showPanel(null);
     renderGuests();
     renderViewers();
@@ -236,23 +245,12 @@ el('login').onsubmit = event => {
     const data = await api('/auth/v1/token?grant_type=password', {
       method: 'POST', body: { email, password }, token: null,
     });
-    startSession(data);
+    startSession(data, form.elements.remember.checked);
   });
 };
-el('passkey-login').onclick = event => action(event.currentTarget, async () => {
-  const data = await runPasskey('authentication');
-  if (!data?.access_token) throw new Error('Passkey sign-in did not return a session.');
-  startSession(data);
-});
-el('passkey-register').onclick = event => action(event.currentTarget, async () => {
-  await refresh();
-  const current = session;
-  if (!current || !['owner', 'viewer'].includes(role)) return;
-  await runPasskey('registration', current);
-  if (session === current) el('message').textContent = 'Passkey saved. You can use it the next time you sign in.';
-});
-el('logout').onclick = () => {
-  const token = session?.access_token;
+function clearSession(updateStorage = true) {
+  if (updateStorage && remember) saveSession(null);
+  remember = false;
   session = null;
   role = null;
   guests = [];
@@ -262,9 +260,24 @@ el('logout').onclick = () => {
   el('editor').reset();
   el('workspace').hidden = true;
   el('owner').hidden = true;
-  el('passkey-register').hidden = true;
   el('login').hidden = false;
   el('message').textContent = '';
+}
+
+window.addEventListener('storage', event => {
+  if (event.key !== storageKey || !remember) return;
+  const saved = savedSession();
+  if (!saved) clearSession(false);
+  else if (session?.access_token !== saved.access_token) {
+    clearSession(false);
+    startSession(saved, true, true);
+    refresh();
+  }
+});
+
+el('logout').onclick = () => {
+  const token = session?.access_token;
+  clearSession();
   if (token) api('/auth/v1/logout?scope=local', { method: 'POST', token }).catch(() => {});
 };
 el('search').oninput = renderGuests;
@@ -296,8 +309,13 @@ el('grant').onsubmit = event => {
   });
 };
 if (config.url && config.publishableKey) {
-  el('login').hidden = false;
-  el('passkey-login').hidden = !supportsPasskeys;
+  const saved = savedSession();
+  if (saved) {
+    startSession(saved, true, true);
+    refresh();
+  } else {
+    el('login').hidden = false;
+  }
   setInterval(refresh, 5000);
   document.addEventListener('visibilitychange', refresh);
 } else {
