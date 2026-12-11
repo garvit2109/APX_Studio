@@ -1,4 +1,4 @@
-import { config } from './config.js';
+import { config } from './config.js?v=passkey2';
 
 const el = id => document.getElementById(id);
 const statuses = ['', 'Idea', 'Contacted', 'Confirmed', 'Recorded', 'Published'];
@@ -9,22 +9,50 @@ const fields = [
 ];
 let session, role, editId, refreshing;
 let guests = [], viewers = [];
-let passkeyClient;
 const supportsPasskeys = config.passkeys && window.isSecureContext && Boolean(window.PublicKeyCredential);
 
-async function getPasskeyClient() {
-  if (!passkeyClient) {
-    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0/+esm');
-    passkeyClient = createClient(config.url, config.publishableKey, {
-      auth: {
-        experimental: { passkey: true },
-        autoRefreshToken: false,
-        persistSession: false,
-        detectSessionInUrl: false,
-      },
-    });
+function decodeKey(value) {
+  return Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), ch => ch.charCodeAt(0));
+}
+
+function encodeKey(value) {
+  return btoa(Array.from(new Uint8Array(value), byte => String.fromCharCode(byte)).join(''))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function credentialJSON(credential) {
+  if (credential.toJSON) return credential.toJSON();
+  const response = {};
+  for (const field of ['clientDataJSON', 'attestationObject', 'authenticatorData', 'signature', 'userHandle']) {
+    if (credential.response[field] != null) response[field] = encodeKey(credential.response[field]);
   }
-  return passkeyClient;
+  if (credential.response.getTransports) response.transports = credential.response.getTransports();
+  return {
+    id: credential.id, rawId: encodeKey(credential.rawId), type: credential.type,
+    response, clientExtensionResults: credential.getClientExtensionResults(),
+    authenticatorAttachment: credential.authenticatorAttachment,
+  };
+}
+
+async function runPasskey(mode, current = null) {
+  const endpoint = '/auth/v1/passkeys/' + mode;
+  const { options, challenge_id } = await api(endpoint + '/options', {
+    method: 'POST', body: {}, token: current?.access_token ?? null,
+  });
+  const publicKey = { ...options, challenge: decodeKey(options.challenge) };
+  for (const field of ['allowCredentials', 'excludeCredentials']) {
+    if (options[field]) publicKey[field] = options[field].map(item => ({ ...item, id: decodeKey(item.id) }));
+  }
+  if (options.user) publicKey.user = { ...options.user, id: decodeKey(options.user.id) };
+  const credential = mode === 'registration'
+    ? await navigator.credentials.create({ publicKey })
+    : await navigator.credentials.get({ publicKey });
+  if (!credential) throw new Error('No passkey was selected. You can still sign in with your password.');
+  if (current && session !== current) throw new Error('Sign in again to finish setting up a passkey.');
+  return api(endpoint + '/verify', {
+    method: 'POST', body: { challenge_id, credential: credentialJSON(credential) },
+    token: current?.access_token ?? null,
+  });
 }
 
 function startSession(data) {
@@ -212,24 +240,15 @@ el('login').onsubmit = event => {
   });
 };
 el('passkey-login').onclick = event => action(event.currentTarget, async () => {
-  const client = await getPasskeyClient();
-  const { data, error } = await client.auth.signInWithPasskey();
-  if (error) throw error;
-  if (!data?.session) throw new Error('Passkey sign-in did not return a session.');
-  startSession(data.session);
+  const data = await runPasskey('authentication');
+  if (!data?.access_token) throw new Error('Passkey sign-in did not return a session.');
+  startSession(data);
 });
 el('passkey-register').onclick = event => action(event.currentTarget, async () => {
+  await refresh();
   const current = session;
-  const client = await getPasskeyClient();
-  if (!current || session !== current || !['owner', 'viewer'].includes(role)) return;
-  const { data, error } = await client.auth.setSession({
-    access_token: current.access_token, refresh_token: current.refresh_token,
-  });
-  if (error) throw error;
-  if (session !== current || !data?.session) return;
-  Object.assign(current, data.session, { expiresAt: Date.now() + data.session.expires_in * 1000 });
-  const result = await client.auth.registerPasskey();
-  if (result.error) throw result.error;
+  if (!current || !['owner', 'viewer'].includes(role)) return;
+  await runPasskey('registration', current);
   if (session === current) el('message').textContent = 'Passkey saved. You can use it the next time you sign in.';
 });
 el('logout').onclick = () => {
