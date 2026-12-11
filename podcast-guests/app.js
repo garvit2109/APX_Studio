@@ -1,7 +1,14 @@
 import { config } from './config.js?v=remember1';
 
 const el = id => document.getElementById(id);
-const statuses = ['', 'Idea', 'Contacted', 'Confirmed', 'Recorded', 'Published'];
+const statuses = ['Pending outreach', 'In conversation', 'Confirmed · Date pending', 'Scheduled', 'Recorded', 'Published'];
+
+function guestStatus(guest) {
+  if (!guest.status || guest.status === 'Idea') return statuses[0];
+  if (guest.status === 'Contacted') return statuses[1];
+  if (guest.status === 'Confirmed') return guest.reserved ? statuses[3] : statuses[2];
+  return guest.status;
+}
 const fields = [
   ['name', 'Guest Name'], ['city', 'City'], ['category', 'Podcast Category'],
   ['reference', 'Reference'], ['reserved', 'Date Reserved'], ['status', 'Status'],
@@ -81,7 +88,7 @@ function make(tag, text, className) {
 }
 
 function options(select) {
-  for (const status of statuses) select.add(new Option(status || 'Unset', status));
+  for (const status of statuses) select.add(new Option(status, status));
 }
 options(el('filter'));
 
@@ -113,7 +120,7 @@ function renderGuests() {
   const open = new Set([...el('cards').querySelectorAll('details[open]')].map(node => node.dataset.id));
   const query = el('search').value.trim().toLowerCase();
   const filter = el('filter').value;
-  const rows = guests.filter(guest => (filter === 'all' || guest.status === filter) &&
+  const rows = guests.filter(guest => (filter === 'all' || guestStatus(guest) === filter) &&
     [guest.name, guest.city, guest.category, guest.topic].some(value => value?.toLowerCase().includes(query)));
   el('count').textContent = rows.length ? rows.length + (rows.length === 1 ? ' guest' : ' guests') : 'No matching guests.';
   el('cards').replaceChildren(...rows.map(guest => {
@@ -121,7 +128,7 @@ function renderGuests() {
     card.dataset.id = guest.id;
     card.open = open.has(String(guest.id));
     const title = make('summary', guest.name);
-    title.append(make('span', guest.status || 'Status unset', 'badge'));
+    title.append(make('span', guestStatus(guest), 'badge'));
     const details = make('dl');
     for (const [key, label] of fields) {
       if (key !== 'name' && key !== 'status' && guest[key]) {
@@ -162,7 +169,7 @@ function openEditor(guest = {}) {
     if (key === 'reserved') control.type = 'date';
     control.name = key;
     control.required = key === 'name';
-    control.value = guest[key] ?? '';
+    control.value = key === 'status' ? guestStatus(guest) : guest[key] ?? '';
     wrapper.append(control);
     return wrapper;
   }));
