@@ -9,6 +9,31 @@ const fields = [
 ];
 let session, role, editId, refreshing;
 let guests = [], viewers = [];
+let passkeyClient;
+const supportsPasskeys = config.passkeys && window.isSecureContext && Boolean(window.PublicKeyCredential);
+
+async function getPasskeyClient() {
+  if (!passkeyClient) {
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0/+esm');
+    passkeyClient = createClient(config.url, config.publishableKey, {
+      auth: {
+        experimental: { passkey: true },
+        autoRefreshToken: false,
+        persistSession: false,
+        detectSessionInUrl: false,
+      },
+    });
+  }
+  return passkeyClient;
+}
+
+function startSession(data) {
+  session = { ...data, expiresAt: Date.now() + data.expires_in * 1000 };
+  el('login').reset();
+  el('login').hidden = true;
+  el('workspace').hidden = false;
+  showPanel(null);
+}
 const usernameDomain = '@podcast-guests.invalid';
 
 function usernameAddress(input) {
@@ -133,6 +158,7 @@ async function refresh() {
     if (changedRole) showPanel('list');
     role = access;
     el('owner').hidden = access !== 'owner';
+    el('passkey-register').hidden = !supportsPasskeys || !canRead;
     el('list').hidden = !canRead || !el('editor').hidden || !el('team').hidden;
     el('access').textContent = access === 'owner' ? 'Owner' : canRead ? 'Read-only team view' : 'Access required';
     el('sync').textContent = canRead ? '● Live list · refreshes every 5 seconds' : 'Ask the owner to grant access to your username.';
@@ -150,6 +176,7 @@ async function refresh() {
     guests = [];
     viewers = [];
     el('owner').hidden = true;
+    el('passkey-register').hidden = true;
     showPanel(null);
     renderGuests();
     renderViewers();
@@ -181,13 +208,30 @@ el('login').onsubmit = event => {
     const data = await api('/auth/v1/token?grant_type=password', {
       method: 'POST', body: { email, password }, token: null,
     });
-    session = { ...data, expiresAt: Date.now() + data.expires_in * 1000 };
-    form.reset();
-    form.hidden = true;
-    el('workspace').hidden = false;
-    showPanel(null);
+    startSession(data);
   });
 };
+el('passkey-login').onclick = event => action(event.currentTarget, async () => {
+  const client = await getPasskeyClient();
+  const { data, error } = await client.auth.signInWithPasskey();
+  if (error) throw error;
+  if (!data?.session) throw new Error('Passkey sign-in did not return a session.');
+  startSession(data.session);
+});
+el('passkey-register').onclick = event => action(event.currentTarget, async () => {
+  const current = session;
+  const client = await getPasskeyClient();
+  if (!current || session !== current || !['owner', 'viewer'].includes(role)) return;
+  const { data, error } = await client.auth.setSession({
+    access_token: current.access_token, refresh_token: current.refresh_token,
+  });
+  if (error) throw error;
+  if (session !== current || !data?.session) return;
+  Object.assign(current, data.session, { expiresAt: Date.now() + data.session.expires_in * 1000 });
+  const result = await client.auth.registerPasskey();
+  if (result.error) throw result.error;
+  if (session === current) el('message').textContent = 'Passkey saved. You can use it the next time you sign in.';
+});
 el('logout').onclick = () => {
   const token = session?.access_token;
   session = null;
@@ -199,6 +243,7 @@ el('logout').onclick = () => {
   el('editor').reset();
   el('workspace').hidden = true;
   el('owner').hidden = true;
+  el('passkey-register').hidden = true;
   el('login').hidden = false;
   el('message').textContent = '';
   if (token) api('/auth/v1/logout?scope=local', { method: 'POST', token }).catch(() => {});
@@ -233,6 +278,7 @@ el('grant').onsubmit = event => {
 };
 if (config.url && config.publishableKey) {
   el('login').hidden = false;
+  el('passkey-login').hidden = !supportsPasskeys;
   setInterval(refresh, 5000);
   document.addEventListener('visibilitychange', refresh);
 } else {

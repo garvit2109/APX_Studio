@@ -16,10 +16,12 @@
     <label>Username or owner email<input name="identifier" autocomplete="username" autocapitalize="none" required></label>
     <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
     <button>Sign in</button>
+    <button type="button" id="passkey-login" class="quiet" hidden>Sign in with a passkey</button>
   </form>
   <section id="workspace" hidden aria-label="Guest workspace">
     <div class="toolbar"><span id="access"></span><button id="logout" class="quiet">Sign out</button></div>
     <p id="sync" role="status"></p>
+    <button id="passkey-register" class="quiet" hidden>Set up a passkey</button>
     <div id="owner" class="toolbar" hidden><button id="add">+ Add guest</button><button id="manage" class="quiet">Manage access</button></div>
     <form id="editor" class="card" hidden>
       <h2 id="editor-title"></h2><div id="fields"></div>
