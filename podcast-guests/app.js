@@ -202,7 +202,7 @@ function renderGuests() {
       }
     }
     card.append(title, details);
-    if (role === 'owner') {
+    if (role === 'owner' || role === 'editor') {
       const edit = make('button', 'Edit guest', 'quiet');
       edit.onclick = () => openEditor(guest);
       card.append(edit);
@@ -281,7 +281,7 @@ async function refresh() {
       if (session !== current) return;
     }
     const access = await api('/rest/v1/rpc/podcast_role', { method: 'POST', body: {} });
-    const canRead = access === 'owner' || access === 'viewer';
+    const canRead = ['owner', 'editor', 'viewer'].includes(access);
     const nextGuests = canRead ? await api('/rest/v1/podcast_guests?select=*&order=id') : [];
     const nextViewers = access === 'owner' ? await api('/rest/v1/podcast_viewers?select=email&order=email') : [];
     if (session !== current) return;
@@ -290,7 +290,7 @@ async function refresh() {
     role = access;
     el('owner').hidden = access !== 'owner';
     el('list').hidden = !canRead || !el('editor').hidden || !el('team').hidden;
-    el('access').textContent = access === 'owner' ? 'Owner' : canRead ? 'Read-only team view' : 'Access required';
+    el('access').textContent = { owner: 'Owner', editor: 'Guest editor', viewer: 'Read-only team view' }[access] ?? 'Access required';
     el('sync').textContent = canRead ? '● Live list · refreshes every 5 seconds' : 'Ask the owner to grant access to your username.';
     if (changedRole || JSON.stringify(guests) !== JSON.stringify(nextGuests)) {
       guests = nextGuests;
