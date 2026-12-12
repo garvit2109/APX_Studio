@@ -163,6 +163,23 @@ function showPanel(panel) {
   for (const name of ['list', 'editor', 'team']) el(name).hidden = name !== panel;
 }
 
+function agendaGroups(rows, today) {
+  const dates = new Map();
+  for (const guest of rows) {
+    const date = guest.reserved || '';
+    if (!dates.has(date)) dates.set(date, []);
+    dates.get(date).push(guest);
+  }
+  const upcoming = [...dates.keys()].filter(date => date >= today).sort();
+  const past = [...dates.keys()].filter(date => date && date < today).sort().reverse();
+  return [
+    ['Upcoming dates', upcoming],
+    ['Past dates', past],
+    ['Date to be set', dates.has('') ? [''] : []],
+  ].filter(([, keys]) => keys.length)
+    .map(([label, keys]) => [label, keys.map(date => [date, dates.get(date)])]);
+}
+
 function renderGuests() {
   renderReminders();
   const open = new Set([...el('cards').querySelectorAll('details[open]')].map(node => node.dataset.id));
@@ -172,7 +189,7 @@ function renderGuests() {
   const rows = guests.filter(guest => (filter === 'all' || guestStatus(guest) === filter) &&
     [guest.name, guest.city, guest.category, guest.topic].some(value => value?.toLowerCase().includes(query)));
   el('count').textContent = rows.length ? rows.length + (rows.length === 1 ? ' guest' : ' guests') : 'No matching guests.';
-  el('cards').replaceChildren(...rows.map(guest => {
+  function guestCard(guest) {
     const card = make('details', undefined, 'card');
     card.dataset.id = guest.id;
     card.open = open.has(String(guest.id));
@@ -191,6 +208,25 @@ function renderGuests() {
       card.append(edit);
     }
     return card;
+  }
+  const today = recordingDay.format(new Date());
+  el('cards').replaceChildren(...agendaGroups(rows, today).map(([label, days]) => {
+    const group = make('section', undefined, 'agenda-group');
+    group.append(make('h2', label, 'agenda-heading'));
+    for (const [date, entries] of days) {
+      const day = make('div', undefined, 'agenda-day');
+      if (date) {
+        const title = make('h3', undefined, 'agenda-date');
+        const time = make('time', recordingDate.format(new Date(date + 'T00:00:00Z')));
+        time.dateTime = date;
+        if (date === today) title.append(make('span', 'Today', 'agenda-today'));
+        title.append(time);
+        day.append(title);
+      }
+      day.append(...entries.map(guestCard));
+      group.append(day);
+    }
+    return group;
   }));
 }
 

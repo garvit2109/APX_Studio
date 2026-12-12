@@ -24,6 +24,12 @@ dl{display:grid;grid-template-columns:1fr 2fr;gap:6px 12px;overflow-wrap:anywher
 .viewer{justify-content:space-between;border-top:1px solid #e3daef;padding:9px 0;overflow-wrap:anywhere}
 .recording-reminder{background:linear-gradient(125deg,#f1e8fc,#e4d5f9);border-color:#dac9ef}
 .recording-reminder h2{margin:4px 0}
+.agenda-group{margin:24px 0}
+.agenda-heading{margin:0 0 10px;font-size:1.18rem}
+.agenda-day+.agenda-day{margin-top:16px}
+.agenda-date{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;padding:9px 12px;border-radius:12px;background:#ece3f8;color:#49316b;font-size:.94rem}
+.agenda-today{padding:2px 8px;border-radius:8px;background:#5c38a0;color:#fff}
+.agenda-day .card{margin:8px 0}
 .recording-reminder .toolbar{margin-top:12px}
 .recording-reminder .reminder-label{font-size:.875rem;font-weight:700;color:#49316b}
 #recorded-list[aria-pressed="true"]{background:#5c38a0;color:white}
