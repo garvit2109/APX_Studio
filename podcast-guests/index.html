@@ -7,7 +7,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<link rel="stylesheet" href="./style.css?v=remember1">
+<link rel="stylesheet" href="./style.css?v=recording1">
 <main>
   <header><img src="./icon.svg" width="48" height="48" alt=""><h1>Podcast Guests</h1></header>
   <p id="message" role="status"></p>
@@ -32,10 +32,12 @@
       <div id="viewers"></div>
     </section>
     <section id="list" aria-label="Guest list">
+      <div id="recording-reminders" aria-live="polite"></div>
+      <button type="button" id="recorded-list" class="quiet" aria-pressed="false">Recorded podcasts</button>
       <div class="filters"><label>Search guests<input id="search" type="search" placeholder="Name, topic, city or category"></label><label>Status<select id="filter"><option value="all">All statuses</option></select></label></div>
       <p id="count"></p><div id="cards"></div>
     </section>
   </section>
 </main>
-<script src="./app.js?v=status6" type="module"></script>
+<script src="./app.js?v=recording1" type="module"></script>
 </html>

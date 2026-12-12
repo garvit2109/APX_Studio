@@ -92,6 +92,53 @@ function options(select) {
 }
 options(el('filter'));
 
+const recordingDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
+const recordingDate = new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+let reminderSignature = '';
+let postponed = new Set();
+let postponedDay = '';
+
+function renderReminders() {
+  const host = el('recording-reminders');
+  const today = recordingDay.format(new Date());
+  if (postponedDay !== today) {
+    postponedDay = today;
+    postponed.clear();
+  }
+  const scheduled = guests.filter(guest => guestStatus(guest) === 'Scheduled' && guest.reserved)
+    .sort((a, b) => a.reserved.localeCompare(b.reserved) || a.id - b.id);
+  const next = scheduled.find(guest => guest.reserved >= today);
+  const due = role === 'owner' && scheduled.find(guest => guest.reserved <= today && !postponed.has(guest.id));
+  const signature = JSON.stringify([today, next?.id, next?.name, next?.reserved, due?.id, due?.name, due?.reserved]);
+  if (signature === reminderSignature) return;
+  reminderSignature = signature;
+  host.replaceChildren();
+  if (next) {
+    const card = make('article', undefined, 'card recording-reminder next-up');
+    card.append(make('p', 'Next up' + (next.reserved === today ? ' · Today' : ''), 'reminder-label'),
+      make('h2', next.name), make('p', recordingDate.format(new Date(next.reserved + 'T00:00:00Z'))));
+    host.append(card);
+  }
+  if (due) {
+    const card = make('article', undefined, 'card recording-reminder');
+    const controls = make('div', undefined, 'toolbar');
+    const done = make('button', 'Mark as recorded');
+    const later = make('button', 'Not yet', 'quiet');
+    later.onclick = () => { postponed.add(due.id); renderReminders(); };
+    done.onclick = () => action(done, async () => {
+      const params = new URLSearchParams({ id: 'eq.' + due.id, status: 'eq.Scheduled', reserved: 'eq.' + due.reserved });
+      const changed = await api('/rest/v1/podcast_guests?' + params, { method: 'PATCH', body: { status: 'Recorded' } });
+      if (changed.length !== 1) throw new Error('This recording changed. The list will refresh shortly.');
+      guests = guests.map(guest => guest.id === due.id ? changed[0] : guest);
+      renderGuests();
+    });
+    controls.append(done, later);
+    card.append(make('h2', 'Was the recording completed?'),
+      make('p', due.name + ' · ' + recordingDate.format(new Date(due.reserved + 'T00:00:00Z'))), controls);
+    host.append(card);
+  }
+}
+
 async function api(path, { method = 'GET', body, token = session?.access_token } = {}) {
   const response = await fetch(config.url.replace(/\/$/, '') + path, {
     method, cache: 'no-store',
@@ -117,9 +164,11 @@ function showPanel(panel) {
 }
 
 function renderGuests() {
+  renderReminders();
   const open = new Set([...el('cards').querySelectorAll('details[open]')].map(node => node.dataset.id));
   const query = el('search').value.trim().toLowerCase();
   const filter = el('filter').value;
+  el('recorded-list').setAttribute('aria-pressed', String(filter === 'Recorded'));
   const rows = guests.filter(guest => (filter === 'all' || guestStatus(guest) === filter) &&
     [guest.name, guest.city, guest.category, guest.topic].some(value => value?.toLowerCase().includes(query)));
   el('count').textContent = rows.length ? rows.length + (rows.length === 1 ? ' guest' : ' guests') : 'No matching guests.';
@@ -210,7 +259,7 @@ async function refresh() {
     if (changedRole || JSON.stringify(guests) !== JSON.stringify(nextGuests)) {
       guests = nextGuests;
       renderGuests();
-    }
+    } else renderReminders();
     if (changedRole || JSON.stringify(viewers) !== JSON.stringify(nextViewers)) {
       viewers = nextViewers;
       renderViewers();
@@ -289,6 +338,12 @@ el('logout').onclick = () => {
 };
 el('search').oninput = renderGuests;
 el('filter').onchange = renderGuests;
+el('recorded-list').onclick = () => {
+  const filter = el('filter');
+  filter.value = filter.value === 'Recorded' ? 'all' : 'Recorded';
+  el('search').value = '';
+  renderGuests();
+};
 el('add').onclick = () => openEditor();
 el('cancel').onclick = () => showPanel('list');
 el('manage').onclick = () => showPanel(el('team').hidden ? 'team' : 'list');

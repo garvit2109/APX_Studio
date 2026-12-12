@@ -22,4 +22,10 @@ summary{cursor:pointer;min-height:44px;font-weight:750;font-size:1.1rem}
 .badge{display:inline-block;background:#ece3f8;color:#49316b;border-radius:8px;padding:3px 8px;font-size:.875rem;margin-left:8px}
 dl{display:grid;grid-template-columns:1fr 2fr;gap:6px 12px;overflow-wrap:anywhere}dt{font-weight:650}dd{margin:0;white-space:pre-wrap}
 .viewer{justify-content:space-between;border-top:1px solid #e3daef;padding:9px 0;overflow-wrap:anywhere}
+.recording-reminder{background:linear-gradient(125deg,#f1e8fc,#e4d5f9);border-color:#dac9ef}
+.recording-reminder h2{margin:4px 0}
+.recording-reminder .toolbar{margin-top:12px}
+.recording-reminder .reminder-label{font-size:.875rem;font-weight:700;color:#49316b}
+#recorded-list[aria-pressed="true"]{background:#5c38a0;color:white}
+@media(prefers-reduced-motion:no-preference){.next-up{animation:next-up-in .55s ease-out}@keyframes next-up-in{0%{transform:translateY(3px)}55%{transform:translateY(-3px)}100%{transform:translateY(0)}}}
 @media(max-width:380px){dl{grid-template-columns:1fr}dd{margin-bottom:8px}}
