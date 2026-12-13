@@ -91,6 +91,7 @@ function options(select) {
   for (const status of statuses) select.add(new Option(status, status));
 }
 options(el('filter'));
+el('filter').querySelector('option[value="Recorded"]').hidden = true;
 
 const recordingDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
 const recordingDate = new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
@@ -186,8 +187,12 @@ function renderGuests() {
   const query = el('search').value.trim().toLowerCase();
   const filter = el('filter').value;
   el('recorded-list').setAttribute('aria-pressed', String(filter === 'Recorded'));
-  const rows = guests.filter(guest => (filter === 'all' || guestStatus(guest) === filter) &&
-    [guest.name, guest.city, guest.category, guest.topic].some(value => value?.toLowerCase().includes(query)));
+  const rows = guests.filter(guest => {
+    const status = guestStatus(guest);
+    const matchesStatus = filter === 'all' ? status !== 'Recorded' : status === filter;
+    return matchesStatus &&
+      [guest.name, guest.city, guest.category, guest.topic].some(value => value?.toLowerCase().includes(query));
+  });
   el('count').textContent = rows.length ? rows.length + (rows.length === 1 ? ' guest' : ' guests') : 'No matching guests.';
   function guestCard(guest) {
     const card = make('details', undefined, 'card');
