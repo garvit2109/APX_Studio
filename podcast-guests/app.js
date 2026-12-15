@@ -18,6 +18,18 @@ let session, role, editId, refreshing;
 let guests = [], viewers = [];
 let recordingStatuses;
 let notificationWorker;
+const displayedRecordings = new Set();
+
+function recordingReceipt(guest, kind, save = false) {
+  if (!guest.recorded_at || !session?.user?.id) return false;
+  const key = 'third-chair:' + kind + ':' + session.user.id + ':' + guest.id + ':' + guest.recorded_at;
+  try {
+    if (save) localStorage.setItem(key, '1');
+    return localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
 
 if ('Notification' in window && 'serviceWorker' in navigator) {
   const button = el('recording-alerts');
@@ -46,10 +58,14 @@ function celebrateRecording(guest) {
   const card = make('article', undefined, 'card recording-reminder');
   card.append(make('h2', title), make('p', guest.name + '’s episode is recorded.'));
   const dismiss = make('button', 'Dismiss', 'quiet');
-  dismiss.onclick = () => card.remove();
+  dismiss.onclick = () => {
+    recordingReceipt(guest, 'dismissed', true);
+    card.remove();
+  };
   card.append(dismiss);
   el('recording-celebrations').prepend(card);
   if (!('Notification' in window) || Notification.permission !== 'granted' || !('serviceWorker' in navigator)) return;
+  if (recordingReceipt(guest, 'notified')) return;
   notificationWorker ??= navigator.serviceWorker.register('./recording-notifications.js');
   notificationWorker.then(() => navigator.serviceWorker.ready).then(registration =>
     registration.showNotification(title, {
@@ -57,17 +73,20 @@ function celebrateRecording(guest) {
       icon: './third-chair-192.png',
       tag: 'recording-' + guest.id,
     })
-  ).catch(() => { notificationWorker = undefined; });
+  ).then(() => recordingReceipt(guest, 'notified', true)).catch(() => { notificationWorker = undefined; });
 }
 
 function trackRecordings(rows) {
   const previous = recordingStatuses;
   recordingStatuses = new Map(rows.map(guest => [guest.id, guestStatus(guest)]));
-  if (!previous) return;
   for (const guest of rows) {
-    if (previous.has(guest.id) && previous.get(guest.id) !== 'Recorded' && guestStatus(guest) === 'Recorded') {
-      celebrateRecording(guest);
-    }
+    if (guestStatus(guest) !== 'Recorded') continue;
+    const changed = previous?.has(guest.id) && previous.get(guest.id) !== 'Recorded';
+    if (!guest.recorded_at && !changed) continue;
+    const stamp = guest.id + ':' + (guest.recorded_at ?? 'live');
+    if (displayedRecordings.has(stamp) || recordingReceipt(guest, 'dismissed')) continue;
+    displayedRecordings.add(stamp);
+    celebrateRecording(guest);
   }
 }
 const storageKey = 'podcast-guests-session-v1';
@@ -410,6 +429,7 @@ function clearSession(updateStorage = true) {
   remember = false;
   session = null;
   recordingStatuses = undefined;
+  displayedRecordings.clear();
   el('recording-celebrations').replaceChildren();
   role = null;
   guests = [];
