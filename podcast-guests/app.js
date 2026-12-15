@@ -16,6 +16,60 @@ const fields = [
 ];
 let session, role, editId, refreshing;
 let guests = [], viewers = [];
+let recordingStatuses;
+let notificationWorker;
+
+if ('Notification' in window && 'serviceWorker' in navigator) {
+  const button = el('recording-alerts');
+  button.hidden = Notification.permission !== 'default';
+  button.onclick = async () => {
+    const status = el('recording-alert-status');
+    try {
+      const permission = await Notification.requestPermission();
+      button.hidden = permission !== 'default';
+      if (permission !== 'granted') {
+        status.textContent = 'Recording notifications are off.';
+        return;
+      }
+      notificationWorker ??= navigator.serviceWorker.register('./recording-notifications.js');
+      await notificationWorker;
+      status.textContent = 'Recording notifications are enabled while the app is open.';
+    } catch {
+      notificationWorker = undefined;
+      status.textContent = 'Device notifications are unavailable. You’ll still see celebrations in the app.';
+    }
+  };
+}
+
+function celebrateRecording(guest) {
+  const title = 'Congratulations! Recording complete';
+  const card = make('article', undefined, 'card recording-reminder');
+  card.append(make('h2', title), make('p', guest.name + '’s episode is recorded.'));
+  const dismiss = make('button', 'Dismiss', 'quiet');
+  dismiss.onclick = () => card.remove();
+  card.append(dismiss);
+  el('recording-celebrations').prepend(card);
+  if (!('Notification' in window) || Notification.permission !== 'granted' || !('serviceWorker' in navigator)) return;
+  notificationWorker ??= navigator.serviceWorker.register('./recording-notifications.js');
+  notificationWorker.then(() => navigator.serviceWorker.ready).then(registration =>
+    registration.showNotification(title, {
+      body: 'The Third Chair recorded a new episode.',
+      icon: './third-chair-192.png',
+      tag: 'recording-' + guest.id,
+    })
+  ).catch(() => { notificationWorker = undefined; });
+}
+
+function trackRecordings(rows) {
+  const previous = recordingStatuses;
+  recordingStatuses = new Map(rows.map(guest => [guest.id, guestStatus(guest)]));
+  if (!previous) return;
+  for (const guest of rows) {
+    if (previous.has(guest.id) && previous.get(guest.id) !== 'Recorded' && guestStatus(guest) === 'Recorded') {
+      celebrateRecording(guest);
+    }
+  }
+}
 const storageKey = 'podcast-guests-session-v1';
 let remember = false;
 
@@ -131,6 +185,7 @@ function renderReminders() {
       const changed = await api('/rest/v1/podcast_guests?' + params, { method: 'PATCH', body: { status: 'Recorded' } });
       if (changed.length !== 1) throw new Error('This recording changed. The list will refresh shortly.');
       guests = guests.map(guest => guest.id === due.id ? changed[0] : guest);
+      trackRecordings(guests);
       renderGuests();
     });
     controls.append(done, later);
@@ -291,6 +346,11 @@ async function refresh() {
     const nextViewers = access === 'owner' ? await api('/rest/v1/podcast_viewers?select=email&order=email') : [];
     if (session !== current) return;
     const changedRole = role !== access;
+    if (canRead) trackRecordings(nextGuests);
+    else {
+      recordingStatuses = undefined;
+      el('recording-celebrations').replaceChildren();
+    }
     if (changedRole) showPanel('list');
     role = access;
     el('owner').hidden = access !== 'owner';
@@ -349,6 +409,8 @@ function clearSession(updateStorage = true) {
   if (updateStorage && remember) saveSession(null);
   remember = false;
   session = null;
+  recordingStatuses = undefined;
+  el('recording-celebrations').replaceChildren();
   role = null;
   guests = [];
   viewers = [];

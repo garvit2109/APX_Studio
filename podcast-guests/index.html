@@ -27,6 +27,9 @@
   <section id="workspace" hidden aria-label="Guest workspace">
     <div class="toolbar"><span id="access"></span><button id="logout" class="quiet">Sign out</button></div>
     <p id="sync" role="status"></p>
+    <button id="recording-alerts" class="quiet" type="button" hidden>Enable recording notifications</button>
+    <p id="recording-alert-status" role="status"></p>
+    <div id="recording-celebrations" aria-live="polite"></div>
     <div id="owner" class="toolbar" hidden><button id="add">+ Add guest</button><button id="manage" class="quiet">Manage access</button></div>
     <form id="editor" class="card" hidden>
       <h2 id="editor-title"></h2><div id="fields"></div>
@@ -45,5 +48,5 @@
     </section>
   </section>
 </main>
-<script src="./app.js?v=recorded-view1" type="module"></script>
+<script src="./app.js?v=recording-celebrations" type="module"></script>
 </html>
