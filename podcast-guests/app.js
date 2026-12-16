@@ -20,9 +20,22 @@ let recordingStatuses;
 let notificationWorker;
 const displayedRecordings = new Set();
 
-function recordingReceipt(guest, kind, save = false) {
-  if (!guest.recorded_at || !session?.user?.id) return false;
-  const key = 'third-chair:' + kind + ':' + session.user.id + ':' + guest.id + ':' + guest.recorded_at;
+function recordingReceipt(guest, kind) {
+  const account = session?.user?.id ?? tokenAccount(session?.access_token);
+  if (!account) return '';
+  return 'third-chair:' + kind + ':' + account + ':' + guest.id + ':' + (guest.recorded_at ?? 'live');
+}
+
+function tokenAccount(token) {
+  try {
+    return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub;
+  } catch {
+    return undefined;
+  }
+}
+
+function recordingReceiptSaved(key, save = false) {
+  if (!key) return false;
   try {
     if (save) localStorage.setItem(key, '1');
     return localStorage.getItem(key) === '1';
@@ -58,22 +71,29 @@ function celebrateRecording(guest) {
   const card = make('article', undefined, 'card recording-reminder');
   card.append(make('h2', title), make('p', guest.name + '’s episode is recorded.'));
   const dismiss = make('button', 'Dismiss', 'quiet');
+  const dismissedReceipt = recordingReceipt(guest, 'dismissed');
+  const notifiedReceipt = recordingReceipt(guest, 'notified');
   dismiss.onclick = () => {
-    recordingReceipt(guest, 'dismissed', true);
+    recordingReceiptSaved(dismissedReceipt, true);
+    const worker = notificationWorker;
+    if (worker) worker.then(registration => registration.getNotifications({ tag: 'recording-' + guest.id }))
+      .then(notifications => notifications.forEach(notification => notification.close())).catch(() => {});
     card.remove();
   };
   card.append(dismiss);
   el('recording-celebrations').prepend(card);
   if (!('Notification' in window) || Notification.permission !== 'granted' || !('serviceWorker' in navigator)) return;
-  if (recordingReceipt(guest, 'notified')) return;
+  if (recordingReceiptSaved(notifiedReceipt)) return;
   notificationWorker ??= navigator.serviceWorker.register('./recording-notifications.js');
-  notificationWorker.then(() => navigator.serviceWorker.ready).then(registration =>
-    registration.showNotification(title, {
+  notificationWorker.then(() => navigator.serviceWorker.ready).then(async registration => {
+    if (recordingReceiptSaved(dismissedReceipt)) return;
+    await registration.showNotification(title, {
       body: 'The Third Chair recorded a new episode.',
       icon: './third-chair-192.png',
       tag: 'recording-' + guest.id,
-    })
-  ).then(() => recordingReceipt(guest, 'notified', true)).catch(() => { notificationWorker = undefined; });
+    });
+    recordingReceiptSaved(notifiedReceipt, true);
+  }).catch(() => { notificationWorker = undefined; });
 }
 
 function trackRecordings(rows) {
@@ -84,7 +104,7 @@ function trackRecordings(rows) {
     const changed = previous?.has(guest.id) && previous.get(guest.id) !== 'Recorded';
     if (!guest.recorded_at && !changed) continue;
     const stamp = guest.id + ':' + (guest.recorded_at ?? 'live');
-    if (displayedRecordings.has(stamp) || recordingReceipt(guest, 'dismissed')) continue;
+    if (displayedRecordings.has(stamp) || recordingReceiptSaved(recordingReceipt(guest, 'dismissed'))) continue;
     displayedRecordings.add(stamp);
     celebrateRecording(guest);
   }
