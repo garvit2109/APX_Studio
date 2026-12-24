@@ -33,7 +33,7 @@ function guestLinks(value = '') {
 
 function appendGuestLink(details, label, url) {
   if (!url) return;
-  const value = make('dd');
+  const value = make('dd', undefined, 'guest-link');
   const link = make('a', label);
   if (!/^https?:\/\/\S+$/i.test(url)) {
     details.append(make('dt', label), make('dd', url));
@@ -53,7 +53,7 @@ function appendGuestLink(details, label, url) {
       copy.textContent = 'Couldn’t copy';
     }
   };
-  value.append(link, ' ', copy);
+  value.append(link, copy);
   details.append(value);
 }
 let session, role, editId, refreshing;
