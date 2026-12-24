@@ -14,6 +14,48 @@ const fields = [
   ['reference', 'Reference'], ['reserved', 'Date Reserved'], ['status', 'Status'],
   ['contact', 'Contact Details'], ['topic', 'Topic'], ['links', 'Links'], ['notes', 'Notes'],
 ];
+const guestLinkFields = [
+  ['invitation', 'Guest Invitation'],
+  ['portfolio', 'Portfolio Images'],
+  ['groupPhotos', 'TTC Group Photos'],
+];
+
+function guestLinks(value = '') {
+  const named = new Map();
+  const other = [];
+  for (const line of (value ?? '').split(/\r?\n/)) {
+    const field = guestLinkFields.find(([, label]) => line.startsWith(label + ': '));
+    if (field && !named.has(field[0])) named.set(field[0], line.slice(field[1].length + 2));
+    else other.push(line);
+  }
+  return { named, other: other.join('\n') };
+}
+
+function appendGuestLink(details, label, url) {
+  if (!url) return;
+  const value = make('dd');
+  const link = make('a', label);
+  if (!/^https?:\/\/\S+$/i.test(url)) {
+    details.append(make('dt', label), make('dd', url));
+    return;
+  }
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  const copy = make('button', 'Copy', 'quiet');
+  copy.type = 'button';
+  copy.setAttribute('aria-label', 'Copy ' + label + ' link');
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(link.href);
+      copy.textContent = 'Copied';
+    } catch {
+      copy.textContent = 'Couldn’t copy';
+    }
+  };
+  value.append(link, ' ', copy);
+  details.append(value);
+}
 let session, role, editId, refreshing;
 let guests = [], viewers = [];
 let recordingStatuses;
@@ -296,7 +338,11 @@ function renderGuests() {
     title.append(make('span', guestStatus(guest), 'badge'));
     const details = make('dl');
     for (const [key, label] of fields) {
-      if (key !== 'name' && key !== 'status' && guest[key]) {
+      if (key === 'links') {
+        const { named, other } = guestLinks(guest.links);
+        for (const [name, title] of guestLinkFields) appendGuestLink(details, title, named.get(name));
+        for (const line of other.split('\n')) appendGuestLink(details, 'Link', line.trim());
+      } else if (key !== 'name' && key !== 'status' && guest[key]) {
         details.append(make('dt', label), make('dd', guest[key]));
       }
     }
@@ -345,15 +391,23 @@ function renderViewers() {
 function openEditor(guest = {}) {
   editId = guest.id;
   el('editor-title').textContent = editId ? 'Edit guest' : 'New guest';
-  el('fields').replaceChildren(...fields.map(([key, label]) => {
+  const { named, other } = guestLinks(guest.links);
+  const editorFields = fields.flatMap(field => field[0] === 'links'
+    ? [...guestLinkFields, ['links', 'Other links']] : [field]);
+  el('fields').replaceChildren(...editorFields.map(([key, label]) => {
     const wrapper = make('label', label);
     const control = make(key === 'status' ? 'select' :
       ['notes', 'contact', 'links'].includes(key) ? 'textarea' : 'input');
     if (key === 'status') options(control);
     if (key === 'reserved') control.type = 'date';
+    if (named.has(key) || guestLinkFields.some(([name]) => name === key)) {
+      control.type = 'url';
+      control.pattern = 'https?://.+';
+      control.placeholder = 'https://';
+    }
     control.name = key;
     control.required = key === 'name';
-    control.value = key === 'status' ? guestStatus(guest) : guest[key] ?? '';
+    control.value = key === 'status' ? guestStatus(guest) : key === 'links' ? other : named.get(key) ?? guest[key] ?? '';
     wrapper.append(control);
     return wrapper;
   }));
@@ -493,6 +547,13 @@ el('manage').onclick = () => showPanel(el('team').hidden ? 'team' : 'list');
 el('editor').onsubmit = event => {
   event.preventDefault();
   const body = Object.fromEntries(new FormData(event.currentTarget));
+  const namedLinks = [];
+  for (const [key, label] of guestLinkFields) {
+    const url = body[key].trim();
+    if (url) namedLinks.push(label + ': ' + url);
+    delete body[key];
+  }
+  body.links = [...namedLinks, body.links].filter(Boolean).join('\n');
   body.name = body.name.trim();
   body.reserved ||= null;
   action(event.submitter, async () => {
